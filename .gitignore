@@ -4,6 +4,7 @@
 # misc auto generated folders
 bin
 !perf/liberty/scripts/bin
+/output
 
 # misc auto generated files
 autoGen.mk
@@ -11,9 +12,12 @@ autoGen.mk
 TestConfig
 TKG
 functional
-!functional/security
-!functional/SyntheticGCWorkload
 !functional/MBCS_Tests
+!functional/OpenJcePlusTests
+!functional/security
+!functional/security/AQAvit
+!functional/security/Crypto
+!functional/SyntheticGCWorkload
 
 Utils
 systemtest_prereqs/*
@@ -25,3 +29,8 @@ openjdk/*.gz
 /.project
 /job.properties
 .vscode/
+
+# Python cache
+__pycache__/
+*.pyc
+*.egg-info/

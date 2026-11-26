@@ -1,25 +1,17 @@
 <?xml version='1.0' encoding='UTF-8'?>
-<playlist xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../TKG/playlist.xsd">
-	<include>../systemtest.mk</include>
-	<!-- 
-	Special target to get machine information. This target is in each subfolder playlist.xml.
-	To avoid test target duplication, this belongs to sanity, extended and special. Regular test should only belong to one level -->
-	<test>
-		<testCaseName>MachineInfo</testCaseName>
-		<command>$(JAVA_COMMAND) -cp $(JVM_TEST_ROOT)$(D)TKG$(D)bin$(D)TestKitGen.jar org.openj9.envInfo.EnvDetector MachineInfo; \
-	$(TEST_STATUS)</command>
-		<levels>
-			<level>sanity</level>
-			<level>extended</level>
-			<level>special</level>
-		</levels>
-		<groups>
-			<group>system</group>
-		</groups>
-	</test>
+<playlist xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../TKG/resources/playlist.xsd">
+	<include>../system.mk</include>
+
 	<!--  The following tests are specific to openj9 only -->
 	<test>
 		<testCaseName>DaaLoadTest_daa1_5m</testCaseName>
+		<disables>
+			<disable>
+				<comment>https://github.ibm.com/runtimes/automation/issues/474</comment>
+				<impl>ibm</impl>
+				<version>8</version>
+			</disable>
+		</disables>
 		<variations>
 			<variation>Mode110</variation>
 			<variation>Mode610</variation>
@@ -39,6 +31,13 @@
 	</test>
 	<test>
 		<testCaseName>DaaLoadTest_daa2_5m</testCaseName>
+		<disables>
+			<disable>
+				<comment>https://github.ibm.com/runtimes/automation/issues/474</comment>
+				<impl>ibm</impl>
+				<version>8</version>
+			</disable>
+		</disables>
 		<variations>
 			<variation>Mode110</variation>
 			<variation>Mode610</variation>
@@ -58,6 +57,13 @@
 	</test>
 	<test>
 		<testCaseName>DaaLoadTest_daa3_5m</testCaseName>
+		<disables>
+			<disable>
+				<comment>https://github.ibm.com/runtimes/automation/issues/474</comment>
+				<impl>ibm</impl>
+				<version>8</version>
+			</disable>
+		</disables>
 		<variations>
 			<variation>Mode110</variation>
 			<variation>Mode610</variation>
@@ -77,6 +83,13 @@
 	</test>
 	<test>
 		<testCaseName>DaaLoadTest_all_5m</testCaseName>
+		<disables>
+			<disable>
+				<comment>https://github.ibm.com/runtimes/automation/issues/474</comment>
+				<impl>ibm</impl>
+				<version>8</version>
+			</disable>
+		</disables>
 		<variations>
 			<variation>Mode110</variation>
 			<variation>Mode610</variation>
@@ -96,6 +109,13 @@
 	</test>
 	<test>
 		<testCaseName>DaaLoadTest_daa1_CS_5m</testCaseName>
+		<disables>
+			<disable>
+				<comment>https://github.ibm.com/runtimes/automation/issues/474</comment>
+				<impl>ibm</impl>
+				<version>8</version>
+			</disable>
+		</disables>
 		<variations>
 			<variation>-Xgcpolicy:gencon -Xgc:concurrentScavenge</variation>
 		</variations>
@@ -115,6 +135,13 @@
 	</test>
 	<test>
 		<testCaseName>DaaLoadTest_daa2_CS_5m</testCaseName>
+		<disables>
+			<disable>
+				<comment>https://github.ibm.com/runtimes/automation/issues/474</comment>
+				<impl>ibm</impl>
+				<version>8</version>
+			</disable>
+		</disables>
 		<variations>
 			<variation>-Xgcpolicy:gencon -Xgc:concurrentScavenge</variation>
 		</variations>
@@ -134,6 +161,13 @@
 	</test>
 	<test>
 		<testCaseName>DaaLoadTest_daa3_CS_5m</testCaseName>
+		<disables>
+			<disable>
+				<comment>https://github.ibm.com/runtimes/automation/issues/474</comment>
+				<impl>ibm</impl>
+				<version>8</version>
+			</disable>
+		</disables>
 		<variations>
 			<variation>-Xgcpolicy:gencon -Xgc:concurrentScavenge</variation>
 		</variations>
@@ -153,6 +187,13 @@
 	</test>
 	<test>
 		<testCaseName>DaaLoadTest_all_CS_5m</testCaseName>
+		<disables>
+			<disable>
+				<comment>https://github.ibm.com/runtimes/automation/issues/474</comment>
+				<impl>ibm</impl>
+				<version>8</version>
+			</disable>
+		</disables>
 		<variations>
 			<variation>-Xgcpolicy:gencon -Xgc:concurrentScavenge</variation>
 		</variations>
@@ -172,6 +213,13 @@
 	</test>
 	<test>
 		<testCaseName>DaaLoadTest_daa1_special_5m</testCaseName>
+		<disables>
+			<disable>
+				<comment>https://github.ibm.com/runtimes/automation/issues/474</comment>
+				<impl>ibm</impl>
+				<version>8</version>
+			</disable>
+		</disables>
 		<variations>
 			<variation>Mode101</variation>
 			<variation>Mode103</variation>
@@ -220,6 +268,13 @@
 	</test>
 	<test>
 		<testCaseName>DaaLoadTest_daa2_special_5m</testCaseName>
+		<disables>
+			<disable>
+				<comment>https://github.ibm.com/runtimes/automation/issues/474</comment>
+				<impl>ibm</impl>
+				<version>8</version>
+			</disable>
+		</disables>
 		<variations>
 			<variation>Mode101</variation>
 			<variation>Mode103</variation>
@@ -268,6 +323,13 @@
 	</test>
 	<test>
 		<testCaseName>DaaLoadTest_daa3_special_5m</testCaseName>
+		<disables>
+			<disable>
+				<comment>https://github.ibm.com/runtimes/automation/issues/474</comment>
+				<impl>ibm</impl>
+				<version>8</version>
+			</disable>
+		</disables>
 		<variations>
 			<variation>Mode101</variation>
 			<variation>Mode103</variation>
@@ -316,6 +378,13 @@
 	</test>
 	<test>
 		<testCaseName>DaaLoadTest_all_special_5m</testCaseName>
+		<disables>
+			<disable>
+				<comment>https://github.ibm.com/runtimes/automation/issues/474</comment>
+				<impl>ibm</impl>
+				<version>8</version>
+			</disable>
+		</disables>
 		<variations>
 			<variation>Mode101</variation>
 			<variation>Mode103</variation>

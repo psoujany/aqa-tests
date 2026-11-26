@@ -1,0 +1,4 @@
+<?xml version="1.0"?>
+<project default="build" basedir=".">
+	<import file="${TEST_ROOT}/external/external-test.xml" />
+</project>

@@ -18,6 +18,20 @@
 
 # jdk_beans
 
+java/beans/XMLEncoder/java_awt_ScrollPane.java https://github.com/eclipse-openj9/openj9/issues/20531 macosx-all
+java/beans/Introspector/Test5102804.java https://github.com/eclipse-openj9/openj9/issues/20531 macosx-all,linux-all,aix-all,windows-all
+java/beans/PropertyEditor/Test6397609.java https://github.com/eclipse-openj9/openj9/issues/20531 macosx-all,linux-all,aix-all,windows-all
+java/beans/XMLEncoder/Test6570354.java https://github.com/eclipse-openj9/openj9/issues/20531 macosx-all
+java/beans/PropertyEditor/6380849/TestPropertyEditor.java https://github.com/eclipse-openj9/openj9/issues/20531 macosx-all
+java/beans/PropertyEditor/TestColorClass.java https://github.com/eclipse-openj9/openj9/issues/20531 macosx-all
+java/beans/PropertyEditor/TestColorClassJava.java https://github.com/eclipse-openj9/openj9/issues/20531 macosx-all
+java/beans/PropertyEditor/TestColorClassNull.java https://github.com/eclipse-openj9/openj9/issues/20531 macosx-all
+java/beans/PropertyEditor/TestColorClassValue.java https://github.com/eclipse-openj9/openj9/issues/20531 macosx-all
+java/beans/PropertyEditor/TestFontClass.java https://github.com/eclipse-openj9/openj9/issues/20531 macosx-all
+java/beans/PropertyEditor/TestFontClassJava.java https://github.com/eclipse-openj9/openj9/issues/20531 macosx-all
+java/beans/PropertyEditor/TestFontClassNull.java https://github.com/eclipse-openj9/openj9/issues/20531 macosx-all
+java/beans/PropertyEditor/TestFontClassValue.java https://github.com/eclipse-openj9/openj9/issues/20531 macosx-all
+
 ############################################################################
 
 # jdk_lang
@@ -27,7 +41,7 @@ java/lang/Class/forName/arrayClass/ExceedMaxDim.java	https://github.com/eclipse-
 java/lang/ClassLoader/Assert.java	https://github.com/adoptium/aqa-tests/issues/982	aix-all
 java/lang/ClassLoader/forNameLeak/ClassForNameLeak.java		https://github.com/eclipse-openj9/openj9/issues/7122	generic-all
 java/lang/Math/HypotTests.java	https://github.com/eclipse-openj9/openj9/issues/1128	generic-all
-java/lang/ProcessBuilder/Basic.java		https://github.com/adoptium/aqa-tests/issues/1397	aix-all,linux-ppc64le
+java/lang/ProcessBuilder/Basic.java		https://github.ibm.com/runtimes/backlog/issues/1604	aix-all
 java/lang/Runtime/loadLibrary/LoadLibraryTest.java	https://github.com/eclipse-openj9/openj9/issues/8287	macosx-all
 java/lang/Runtime/shutdown/ShutdownInterruptedMain.java		https://github.com/eclipse-openj9/openj9/issues/1128	generic-all
 java/lang/SecurityManager/CheckPackageAccess.java		https://github.com/eclipse-openj9/openj9/issues/1128	generic-all
@@ -57,6 +71,7 @@ java/lang/invoke/RicochetTest.java		https://github.com/eclipse-openj9/openj9/iss
 java/lang/invoke/VarargsArrayTest.java		https://github.com/adoptium/aqa-tests/issues/1297	generic-all
 java/lang/invoke/lambda/LambdaStackTrace.java		https://github.com/eclipse-openj9/openj9/issues/1128	generic-all
 java/lang/ref/EarlyTimeout.java		https://github.com/eclipse-openj9/openj9/issues/1128	generic-all
+java/lang/ref/FinalizeOverride.java https://github.com/eclipse-openj9/openj9/issues/9651 generic-all
 java/lang/ref/FinalizerHistogramTest.java		https://github.com/adoptium/aqa-tests/issues/1297	generic-all
 java/lang/ref/NullQueue.java		https://github.com/adoptium/aqa-tests/issues/1297	generic-all
 java/lang/ref/OOMEInReferenceHandler.java		https://github.com/adoptium/aqa-tests/issues/1297	generic-all
@@ -110,17 +125,18 @@ sun/management/jmxremote/bootstrap/JMXInterfaceBindingTest.java	  https://github
 sun/management/jmxremote/bootstrap/JvmstatCountersTest.java  https://github.com/adoptium/aqa-tests/issues/932 generic-all
 sun/management/jmxremote/bootstrap/LocalManagementTest.java  https://github.com/adoptium/aqa-tests/issues/932 generic-all
 sun/management/jmxremote/bootstrap/PasswordFilePermissionTest.java   https://github.com/adoptium/aqa-tests/issues/932 generic-all
+# sun/management/jmxremote/bootstrap/RmiBootstrapTest.sh https://github.com/adoptium/aqa-tests/issues/2294 windows-all
 sun/management/jmxremote/bootstrap/RmiBootstrapTest.sh  https://github.com/adoptium/aqa-tests/issues/932 generic-all
 sun/management/jmxremote/bootstrap/RmiRegistrySslTest.java   https://github.com/adoptium/aqa-tests/issues/932 generic-all
+# sun/management/jmxremote/bootstrap/RmiSslBootstrapTest.sh https://github.com/adoptium/aqa-tests/issues/2294 windows-all
 sun/management/jmxremote/bootstrap/RmiSslBootstrapTest.sh  https://github.com/adoptium/aqa-tests/issues/932 generic-all
+# sun/management/jmxremote/bootstrap/RmiSslNoKeyStoreTest.sh https://github.com/adoptium/aqa-tests/issues/2294 windows-all
 sun/management/jmxremote/bootstrap/RmiSslNoKeyStoreTest.sh  https://github.com/adoptium/aqa-tests/issues/932 generic-all
 sun/management/jmxremote/bootstrap/SSLConfigFilePermissionTest.java   https://github.com/adoptium/aqa-tests/issues/932 generic-all
 sun/management/jmxremote/startstop/JMXStartStopTest.java  https://github.com/adoptium/aqa-tests/issues/932 generic-all
 sun/management/jmxremote/startstop/JMXStatusPerfCountersTest.java   https://github.com/adoptium/aqa-tests/issues/932 generic-all
 sun/management/jmxremote/startstop/JMXStatusTest.java   https://github.com/adoptium/aqa-tests/issues/932 generic-all
-sun/management/jmxremote/bootstrap/RmiBootstrapTest.sh https://github.com/adoptium/aqa-tests/issues/2294 windows-all
-sun/management/jmxremote/bootstrap/RmiSslBootstrapTest.sh https://github.com/adoptium/aqa-tests/issues/2294 windows-all
-sun/management/jmxremote/bootstrap/RmiSslNoKeyStoreTest.sh https://github.com/adoptium/aqa-tests/issues/2294 windows-all
+
 ############################################################################
 
 # jdk_jmx
@@ -134,7 +150,7 @@ sun/management/jmxremote/bootstrap/RmiSslNoKeyStoreTest.sh https://github.com/ad
 # jdk_other
 
 javax/naming/InitialContext/NoApplet.java https://github.com/eclipse-openj9/openj9/issues/12638 macosx-all
-javax/rmi/ssl/SSLSocketParametersTest.sh https://github.com/eclipse-openj9/openj9/issues/12168 macosx-all,aix-all,windows-all
+javax/rmi/ssl/SSLSocketParametersTest.sh https://github.com/eclipse-openj9/openj9/issues/12168 generic-all
 
 ############################################################################
 
@@ -144,29 +160,25 @@ java/net/DatagramPacket/ReuseBuf.java https://github.ibm.com/runtimes/backlog/is
 java/net/DatagramSocket/Send12k.java https://github.ibm.com/runtimes/backlog/issues/715 macosx-all
 java/net/DatagramSocket/SendSize.java https://github.ibm.com/runtimes/backlog/issues/715 macosx-all
 java/net/DatagramSocket/SetDatagramSocketImplFactory/ADatagramSocket.java https://github.ibm.com/runtimes/backlog/issues/684 macosx-all
-java/net/Inet4Address/PingThis.java	https://github.com/adoptium/infrastructure/issues/1127	aix-all
-# java/net/Inet6Address/B6206527.java on macosx-all issue https://github.com/adoptium/infrastructure/issues/1085
+java/net/Inet4Address/PingThis.java	https://github.ibm.com/runtimes/backlog/issues/1595	aix-all
+# java/net/Inet6Address/B6206527.java https://github.com/adoptium/infrastructure/issues/1085 macosx-all
 java/net/Inet6Address/B6206527.java https://github.com/adoptium/infrastructure/issues/1105  linux-all,macosx-all
 java/net/MulticastSocket/B6427403.java https://github.ibm.com/runtimes/backlog/issues/715 macosx-all
 java/net/Inet6Address/B6558853.java	https://github.com/adoptium/aqa-tests/issues/827	macosx-all
 java/net/InetAddress/CheckJNI.java https://github.com/adoptium/infrastructure/issues/1085 macosx-all
 java/net/MulticastSocket/JoinLeave.java https://github.ibm.com/runtimes/backlog/issues/715 aix-all
-java/net/MulticastSocket/Promiscuous.java               https://github.com/adoptium/infrastructure/issues/699    linux-s390x,macosx-all
+java/net/MulticastSocket/Promiscuous.java https://github.ibm.com/runtimes/backlog/issues/1605 macosx-all
 java/net/MulticastSocket/SetGetNetworkInterfaceTest.java	https://github.com/adoptium/aqa-tests/issues/1011	aix-all
-#java/net/MulticastSocket/SetLoopbackMode.java on aix issue	https://github.com/adoptium/aqa-tests/issues/1011
-java/net/MulticastSocket/SetLoopbackMode.java     https://github.com/adoptium/infrastructure/issues/699    linux-s390x,aix-all,macosx-all
+# java/net/MulticastSocket/SetLoopbackMode.java https://github.com/adoptium/aqa-tests/issues/1011 aix-all
+java/net/MulticastSocket/SetLoopbackMode.java     https://github.ibm.com/runtimes/backlog/issues/1598  aix-all
 java/net/MulticastSocket/SetOutgoingIf.java  https://github.com/adoptium/aqa-tests/issues/2246 macosx-all
-#java/net/MulticastSocket/Test.java	on aix issue https://github.com/adoptium/aqa-tests/issues/1011	aix-all
-java/net/MulticastSocket/Test.java                             https://github.com/adoptium/infrastructure/issues/699    linux-s390x,aix-all,macosx-all
+# java/net/MulticastSocket/Test.java https://github.com/adoptium/aqa-tests/issues/1011 aix-all
+java/net/MulticastSocket/Test.java  https://github.ibm.com/runtimes/backlog/issues/1606    macosx-all
 java/net/NetworkInterface/UniqueMacAddressesTest.java https://github.ibm.com/runtimes/backlog/issues/719 macosx-all
 java/net/Socket/LinkLocal.java https://github.com/adoptium/infrastructure/issues/1085 macosx-all
 java/net/Socket/asyncClose/AsyncClose.java	https://github.com/eclipse-openj9/openj9/issues/4560    generic-all
-# java/net/ipv6tests/B6521014.java on macosx-all issue https://github.com/adoptium/infrastructure/issues/1085
+# java/net/ipv6tests/B6521014.java https://github.com/adoptium/infrastructure/issues/1085 macosx-all
 java/net/ipv6tests/B6521014.java https://github.com/adoptium/infrastructure/issues/1105 linux-all,macosx-all
-java/net/ipv6tests/TcpTest.java https://github.com/adoptium/infrastructure/issues/1085 macosx-all
-java/net/ipv6tests/UdpTest.java	https://github.com/adoptium/aqa-tests/issues/827	linux-all,macosx-all
-java/nio/channels/DatagramChannel/MulticastSendReceiveTests.java    https://github.com/adoptium/infrastructure/issues/699    linux-s390x
-java/nio/channels/DatagramChannel/Promiscuous.java                  https://github.com/adoptium/infrastructure/issues/699    linux-s390x
 sun/net/www/http/ChunkedOutputStream/checkError.java	https://github.com/adoptium/aqa-tests/issues/1506	windows-all,linux-all
 
 ############################################################################
@@ -194,7 +206,12 @@ java/nio/channels/AsyncCloseAndInterrupt.java	https://github.com/eclipse-openj9/
 java/nio/channels/AsynchronousSocketChannel/Basic.java	https://bugs.openjdk.java.net/browse/JDK-7052549	windows-all
 java/nio/channels/AsynchronousSocketChannel/CompletionHandlerRelease.java https://github.com/eclipse-openj9/openj9/issues/12167 aix-all
 java/nio/channels/AsynchronousSocketChannel/StressLoopback.java https://bugs.openjdk.java.net/browse/JDK-8211851 aix-all
+java/nio/channels/DatagramChannel/AfterDisconnect.java https://github.ibm.com/runtimes/backlog/issues/1622 windows-all
+java/nio/channels/DatagramChannel/BasicMulticastTests.java https://github.ibm.com/runtimes/backlog/issues/1622 aix-all,macosx-all,windows-all
+java/nio/channels/DatagramChannel/MulticastSendReceiveTests.java	https://github.ibm.com/runtimes/backlog/issues/783	generic-all
+java/nio/channels/DatagramChannel/Promiscuous.java  https://github.com/adoptium/infrastructure/issues/699   generic-all
 java/nio/channels/DatagramChannel/SendToUnresolved.java	https://github.com/eclipse-openj9/openj9/issues/1130	generic-all
+java/nio/channels/Pipe/PipeInterrupt.java https://github.com/eclipse-openj9/openj9/issues/18479 windows-all
 java/nio/channels/Selector/KeySets.java	https://github.com/eclipse-openj9/openj9/issues/1130	generic-all
 java/nio/channels/Selector/RacyDeregister.java	https://bugs.openjdk.java.net/browse/JDK-8161083	aix-all
 java/nio/channels/ServerSocketChannel/AdaptServerSocket.java	https://github.com/adoptium/aqa-tests/issues/821	windows-all
@@ -217,33 +234,38 @@ sun/nio/cs/TestStringCodingUTF8.java	https://github.com/eclipse-openj9/openj9/is
 
 java/rmi/activation/ActivateFailedException/activateFails/ActivateFails.java	https://github.com/eclipse-openj9/openj9/issues/1144	generic-all
 java/rmi/activation/Activatable/checkActivateRef/CheckActivateRef.java	https://github.com/eclipse-openj9/openj9/issues/5049	macosx-all,windows-all
-java/rmi/activation/Activatable/checkAnnotations/CheckAnnotations.java	https://github.com/adoptium/aqa-tests/issues/830	macosx-all
+java/rmi/activation/Activatable/checkAnnotations/CheckAnnotations.java	https://github.com/adoptium/aqa-tests/issues/830	macosx-all,windows-all
 java/rmi/activation/Activatable/createPrivateActivable/CreatePrivateActivatable.java	https://github.com/eclipse-openj9/openj9/issues/5049	macosx-all
 java/rmi/activation/Activatable/downloadParameterClass/DownloadParameterClass.java	https://github.com/eclipse-openj9/openj9/issues/1144	generic-all
 java/rmi/activation/Activatable/extLoadedImpl/ext.sh	https://github.com/eclipse-openj9/openj9/issues/1144	generic-all
 java/rmi/activation/Activatable/forceLogSnapshot/ForceLogSnapshot.java	https://github.com/eclipse-openj9/openj9/issues/1144	generic-all
 java/rmi/activation/Activatable/inactiveGroup/InactiveGroup.java	https://github.com/eclipse-openj9/openj9/issues/1144	generic-all
-java/rmi/activation/Activatable/nestedActivate/NestedActivate.java	https://github.com/adoptium/aqa-tests/issues/830	macosx-all
+# java/rmi/activation/Activatable/nestedActivate/NestedActivate.java https://github.ibm.com/runtimes/backlog/issues/1004 windows-all
+java/rmi/activation/Activatable/nestedActivate/NestedActivate.java	https://github.com/adoptium/aqa-tests/issues/830	macosx-all,windows-all
 java/rmi/activation/Activatable/restartCrashedService/RestartCrashedService.java	https://github.com/eclipse-openj9/openj9/issues/1144	generic-all
 java/rmi/activation/Activatable/restartLatecomer/RestartLatecomer.java	https://github.com/eclipse-openj9/openj9/issues/1144	generic-all
 java/rmi/activation/Activatable/restartService/RestartService.java	https://github.com/eclipse-openj9/openj9/issues/1144	generic-all
 java/rmi/activation/ActivationSystem/modifyDescriptor/ModifyDescriptor.java		https://github.com/eclipse-openj9/openj9/issues/1144	generic-all
 java/rmi/activation/CommandEnvironment/SetChildEnv.java		https://github.com/eclipse-openj9/openj9/issues/5138	macosx-all
+java/rmi/activation/rmidViaInheritedChannel/InheritedChannelNotServerSocket.java	https://github.ibm.com/runtimes/backlog/issues/622	windows-all
 java/rmi/dgc/dgcAckFailure/DGCAckFailure.java		https://github.com/eclipse-openj9/openj9/issues/1144	generic-all
 java/rmi/dgc/retryDirtyCalls/RetryDirtyCalls.java		https://github.com/eclipse-openj9/openj9/issues/1144	generic-all
+java/rmi/Naming/legalRegistryNames/LegalRegistryNames.java https://github.ibm.com/runtimes/backlog/issues/867 macosx-x64
+java/rmi/Naming/DefaultRegistryPort.java https://github.ibm.com/runtimes/backlog/issues/867 macosx-x64
 java/rmi/registry/readTest/readTest.sh		https://github.com/eclipse-openj9/openj9/issues/13259	windows-all
 java/rmi/registry/serialFilter/RegistryFilterTest.java		https://github.com/eclipse-openj9/openj9/issues/1144	generic-all
 java/rmi/server/UnicastRemoteObject/unexportObject/UnexportLeak.java	https://github.com/eclipse-openj9/openj9/issues/4094	generic-all
 java/rmi/server/RMISocketFactory/useSocketFactory/activatable/UseCustomSocketFactory.java	https://github.com/eclipse-openj9/openj9/issues/4685	linux-ppc64le
 java/rmi/server/RMISocketFactory/useSocketFactory/unicast/TCPEndpointReadBug.java	https://github.com/eclipse-openj9/openj9/issues/8515	generic-all
+java/rmi/server/RMISocketFactory/useSocketFactory/unicast/UseCustomSocketFactory.java   https://github.ibm.com/runtimes/backlog/issues/1024 windows-x64
 java/rmi/server/RemoteObject/notExtending/NotExtending.java		https://github.com/eclipse-openj9/openj9/issues/1144	generic-all
 java/rmi/server/RemoteServer/AddrInUse.java		https://github.com/eclipse-openj9/openj9/issues/3377	generic-all
+java/rmi/server/Unreferenced/leaseCheckInterval/LeaseCheckInterval.java https://github.com/eclipse-openj9/openj9/issues/12948 windows-x64
 java/rmi/transport/dgcDeadLock/DGCDeadLock.java	https://github.com/adoptium/aqa-tests/issues/1259	macosx-all
 java/rmi/transport/handshakeTimeout/HandshakeTimeout.java	https://github.ibm.com/runtimes/backlog/issues/722	macosx-all
 java/rmi/transport/runtimeThreadInheritanceLeak/RuntimeThreadInheritanceLeak.java		https://github.com/eclipse-openj9/openj9/issues/1144	generic-all
 sun/rmi/server/UnicastServerRef/FilterUSRTest.java		https://github.com/eclipse-openj9/openj9/issues/1144	generic-all
 sun/rmi/transport/tcp/DeadCachedConnection.java		https://github.com/eclipse-openj9/openj9/issues/13259	windows-all
-
 
 ############################################################################
 
@@ -260,7 +282,12 @@ sun/security/pkcs11/ec/TestECGenSpec.java	https://github.com/adoptium/aqa-tests/
 sun/security/pkcs11/rsa/TestCACerts.java	https://github.com/adoptium/aqa-tests/issues/125	linux-all
 sun/security/pkcs11/tls/TestKeyMaterial.java	https://github.com/adoptium/aqa-tests/issues/71	linux-all
 sun/security/rsa/TestCACerts.java	https://github.com/adoptium/aqa-tests/issues/125	generic-all
+sun/security/ssl/SSLSocketImpl/AsyncSSLSocketClose.java  https://github.com/eclipse-openj9/openj9/issues/18575 aix-all
 sun/security/ssl/SSLSocketImpl/SSLSocketCloseHang.java	https://github.com/adoptium/aqa-tests/issues/125	generic-all
+sun/security/ssl/X509TrustManagerImpl/distrust/Camerfirma.java https://github.com/eclipse-openj9/openj9/issues/21235 generic-all
+sun/security/ssl/X509TrustManagerImpl/distrust/Chunghwa.java https://github.com/eclipse-openj9/openj9/issues/24613 generic-all
+sun/security/ssl/X509TrustManagerImpl/distrust/Entrust.java https://github.com/adoptium/aqa-tests/issues/3976 generic-all
+sun/security/ssl/X509TrustManagerImpl/distrust/Symantec.java https://github.com/eclipse-openj9/openj9/issues/21380 generic-all
 sun/security/tools/jarsigner/diffend.sh	https://github.com/adoptium/aqa-tests/issues/125	linux-all
 sun/security/tools/jarsigner/emptymanifest.sh	https://github.com/adoptium/aqa-tests/issues/125	generic-all
 com/sun/crypto/provider/Cipher/AES/TestAESCiphers/TestAESWithProviderChange.java https://github.com/adoptium/aqa-tests/issues/1297 generic-all
@@ -274,14 +301,49 @@ java/security/KeyPairGenerator/FinalizeHalf.java https://github.com/eclipse-open
 java/security/Signature/SignatureLength.java https://github.com/eclipse-openj9/openj9/issues/12083 windows-all
 
 ############################################################################
+
+# jdk_security3
+
+sun/security/ec/TestEC.java	https://github.ibm.com/runtimes/backlog/issues/795	aix-all,windows-all
+sun/security/lib/cacerts/VerifyCACerts.java	https://github.com/adoptium/aqa-tests/issues/2123	generic-all
+sun/security/pkcs11/fips/TestTLS12.java	https://github.ibm.com/runtimes/backlog/issues/795	linux-all
+sun/security/pkcs11/KeyStore/SecretKeysBasic.sh	https://github.com/eclipse-openj9/openj9/issues/15221	generic-all
+# sun/security/pkcs11/KeyStore/SecretKeysBasic.sh https://bugs.openjdk.java.net/browse/JDK-8189603 generic-all
+sun/security/pkcs11/Secmod/GetPrivateKey.java	https://github.com/eclipse-openj9/openj9/issues/15221	generic-all
+sun/security/pkcs11/Secmod/JksSetPrivateKey.java	https://github.com/eclipse-openj9/openj9/issues/15221	generic-all
+sun/security/pkcs11/Secmod/TestNssDbSqlite.java	https://github.ibm.com/runtimes/backlog/issues/795	generic-all
+sun/security/rsa/pss/SignatureTest2.java	https://github.ibm.com/runtimes/backlog/issues/795	macosx-all
+sun/security/rsa/pss/SignatureTestPSS.java	https://github.ibm.com/runtimes/backlog/issues/795	macosx-all
+sun/security/ssl/CipherSuite/SSL_NULL.java	https://github.ibm.com/runtimes/backlog/issues/795	macosx-all
+sun/security/ssl/X509KeyManager/PreferredKey.java https://github.com/eclipse-openj9/openj9/issues/23990 generic-all
+sun/security/ssl/X509TrustManagerImpl/Symantec/Distrust.java	https://github.com/adoptium/aqa-tests/issues/2123	generic-all
+
+############################################################################
+
 # jdk_security4
 
+sun/security/krb5/auto/rcache_usemd5.sh https://github.com/eclipse-openj9/openj9/issues/18980 linux-all
 sun/security/krb5/auto/ReplayCacheTestProc.java https://github.com/adoptium/aqa-tests/issues/2349 generic-all
 sun/security/krb5/auto/Unreachable.java https://github.com/eclipse-openj9/openj9/issues/13253 aix-all,macosx-all
+sun/security/krb5/auto/UserIterCount.java https://github.com/eclipse-openj9/openj9/issues/23873 generic-all
+
+############################################################################
+
+# jdk_security_infra
+
+security/infra/java/security/cert/CertPathValidator/certification/GoogleCA.java https://bugs.openjdk.org/browse/JDK-8309088 generic-all
+security/infra/java/security/cert/CertPathValidator/certification/AmazonCA.java https://bugs.openjdk.org/browse/JDK-8309088 generic-all
+security/infra/java/security/cert/CertPathValidator/certification/LuxTrustCA.java https://github.com/adoptium/aqa-tests/issues/2074 generic-all
+security/infra/java/security/cert/CertPathValidator/certification/BuypassCA.java https://github.com/adoptium/aqa-tests/issues/2074 generic-all
+security/infra/java/security/cert/CertPathValidator/certification/QuoVadisCA.java https://github.com/adoptium/aqa-tests/issues/2074 generic-all
+security/infra/java/security/cert/CertPathValidator/certification/EntrustCA.java https://github.com/adoptium/aqa-tests/issues/2074 generic-all
+security/infra/java/security/cert/CertPathValidator/certification/DTrustCA.java https://github.com/adoptium/aqa-tests/issues/2074 generic-all
+security/infra/java/security/cert/CertPathValidator/certification/HaricaCA.java https://github.com/adoptium/aqa-tests/issues/2074 generic-all
 
 ############################################################################
 
 # jdk_sound
+
 javax/sound/midi/Devices/InitializationHang.java https://github.com/adoptium/aqa-tests/issues/227	generic-all
 
 ############################################################################
@@ -311,6 +373,7 @@ sun/text/IntHashtable/Bug4170614Test.sh https://bugs.openjdk.java.net/browse/JDK
 ############################################################################
 
 # jdk_jdi
+
 com/sun/jdi/RedefineCrossEvent.java	https://github.com/adoptium/aqa-tests/issues/227	macosx-all
 
 ############################################################################
@@ -342,6 +405,8 @@ java/util/stream/test/org/openjdk/tests/java/util/stream/CountLargeTest.java		ht
 java/util/stream/test/org/openjdk/tests/java/util/stream/ExplodeOpTest.java		https://github.com/eclipse-openj9/openj9/issues/1131	generic-all
 java/util/stream/test/org/openjdk/tests/java/util/stream/SequentialOpTest.java		https://github.com/eclipse-openj9/openj9/issues/1131	generic-all
 java/util/stream/test/org/openjdk/tests/java/util/stream/ToArrayOpTest.java		https://github.com/eclipse-openj9/openj9/issues/1131	generic-all
+java/util/zip/CloseInflaterDeflaterTest.java https://github.com/eclipse-openj9/openj9/issues/14948 linux-s390x
+java/util/zip/DeflateIn_InflateOut.java https://github.com/eclipse-openj9/openj9/issues/14948 linux-s390x
 java/util/zip/InflateIn_DeflateOut.java		https://github.com/eclipse-openj9/openj9/issues/1131	generic-all
 java/util/zip/ZipFile/DeleteTempJar.java	https://github.com/adoptium/aqa-tests/issues/821	windows-all
 sun/util/calendar/zi/TestZoneInfo310.java		https://github.com/eclipse-openj9/openj9/issues/1131	generic-all
@@ -362,6 +427,21 @@ com/sun/jndi/ldap/LdapDnsProviderTest.java https://github.com/adoptium/aqa-tests
 
 # jdk_imageio
 
+javax/imageio/plugins/jpeg/JPEGsNotAcceleratedTest.java https://github.com/eclipse-openj9/openj9/issues/19527 windows-all
 javax/imageio/spi/AppletContextTest/BadPluginConfigurationTest.sh https://github.com/adoptium/aqa-tests/issues/2321 aix-all
 
 ############################################################################
+
+# jdk_docker
+
+# jdk/internal/platform/docker/TestDockerMemoryMetrics.java https://github.com/eclipse-openj9/openj9/issues/19176 linux-all
+jdk/internal/platform/docker/TestDockerMemoryMetrics.java https://github.com/eclipse-openj9/openj9/issues/16460 generic-all
+
+############################################################################
+
+# jdk_container
+
+jdk/internal/platform/docker/TestDockerBasic.java https://github.com/eclipse-openj9/openj9/issues/19176 linux-all
+jdk/internal/platform/docker/TestDockerCpuMetrics.java https://github.com/eclipse-openj9/openj9/issues/16462 generic-all
+jdk/internal/platform/docker/TestGetFreeSwapSpaceSize.java https://github.com/eclipse-openj9/openj9/issues/19176 linux-all
+

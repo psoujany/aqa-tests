@@ -12,8 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-set -e
-
+set -eo pipefail
 SDKDIR=""
 TESTDIR="$(pwd)"
 PLATFORM=""
@@ -39,6 +38,8 @@ TEST_IMAGES_REQUIRED=true
 DEBUG_IMAGES_REQUIRED=true
 CURL_OPTS="s"
 CODE_COVERAGE=false
+ADDITIONAL_ARTIFACTS_REQUIRED=""
+SETUP_JCK_RUN="false"
 
 usage ()
 {
@@ -53,7 +54,7 @@ usage ()
 	echo '                [--customized_sourceURL|-S ] : indicate sdk source url if sdk source is set as customized.'
 	echo '                [--username ] : indicate username required if customized url requiring authorization is used'
 	echo '                [--password ] : indicate password required if customized url requiring authorization is used'
-	echo '                [--clone_openj9 ] : optional. ture or false. Clone openj9 if this flag is set to true. Default to true'
+	echo '                [--clone_openj9 ] : optional. true or false. Clone openj9 if this flag is set to true. Default to true'
 	echo '                [--openj9_repo ] : optional. OpenJ9 git repo. Default value https://github.com/eclipse-openj9/openj9.git is used if not provided'
 	echo '                [--openj9_sha ] : optional. OpenJ9 pull request sha.'
 	echo '                [--openj9_branch ] : optional. OpenJ9 branch.'
@@ -63,6 +64,7 @@ usage ()
 	echo '                [--vendor_shas ] : optional. Comma separated SHAs of the vendor repositories'
 	echo '                [--vendor_branches ] : optional. Comma separated vendor branches'
 	echo '                [--vendor_dirs ] : optional. Comma separated directories storing vendor test resources'
+	echo '                [--setup_jck_run ] : optional. true or false. Setup jck_run folder if compliance repo is provided. Default to false'
 	echo '                [--code_coverage ] : optional. indicate if code coverage is required'
 }
 
@@ -140,12 +142,18 @@ parseCommandLineArgs()
 
 			"--debug_images_required" )
 				DEBUG_IMAGES_REQUIRED="$1"; shift;;
-			
+
 			"--code_coverage" )
 				CODE_COVERAGE="$1"; shift;;
 
 			"--curl_opts" )
 				CURL_OPTS="$1"; shift;;
+
+			"--additional_artifacts_required" )
+				ADDITIONAL_ARTIFACTS_REQUIRED="$1"; shift;;
+
+			"--setup_jck_run" )
+				SETUP_JCK_RUN="$1"; shift;;
 
 			"--help" | "-h" )
 				usage; exit 0;;
@@ -157,16 +165,46 @@ parseCommandLineArgs()
 	echo "TESTDIR: $TESTDIR"
 }
 
+# If the current directory contains only a single directory then squash that directory into the current directory
+squashSingleFolderContentsToCurrentDir()
+{
+        # Does current directory contain one and ONLY one directory?
+        if [[ $(ls -1 | wc -l) -eq 1 ]]; then
+          folder=$(ls -d */)
+          if [ -d "$folder" ]; then
+            echo "Removing top-level folder ${folder}"
+            mv ${folder}* .
+            rmdir "${folder}"
+          fi
+        fi
+}
+
+# Moves the given directory safely, ensuring the target does not exist, fail with error if it does exist
+moveDirectorySafely()
+{
+	if [ $# -lt 2 ]; then
+		echo "Syntax: moveDirectorySafely <sourceDirectory> <targetDirectory>"
+		exit 1
+	fi
+	if [ -d "$2" ]; then
+		echo "ERROR: moveDirectorySafely $1 $2 : target directory $2 already exists"
+		exit 1
+	else
+		echo "Moving directory $1 to $2"
+		mv "$1" "$2"
+	fi
+}
+
 getBinaryOpenjdk()
 {
 	echo "get jdk binary..."
 	cd $SDKDIR
-	mkdir -p openjdkbinary
-	cd openjdkbinary
+	mkdir -p jdkbinary
+	cd jdkbinary
 
 	if [ "$SDK_RESOURCE" != "upstream" ]; then
-		if [ "$(ls -A $SDKDIR/openjdkbinary)" ]; then
-			echo "$SDKDIR/openjdkbinary is not an empty directory, please empty it or specify a different SDK directory."
+		if [ "$(ls -A $SDKDIR/jdkbinary)" ]; then
+			echo "$SDKDIR/jdkbinary is not an empty directory, please empty it or specify a different SDK directory."
 			echo "This directory is used to download SDK resources into it and the script will not overwrite its contents."
 			exit 1
 		fi
@@ -179,6 +217,40 @@ getBinaryOpenjdk()
 	fi
 
 	if [ "$SDK_RESOURCE" == "nightly" ] && [ "$CUSTOMIZED_SDK_URL" != "" ]; then
+		if [[ ! "${CUSTOMIZED_SDK_URL}" =~ /$ ]]; then
+			CUSTOMIZED_SDK_URL="${CUSTOMIZED_SDK_URL}/"
+		fi
+
+		if [[ $CUSTOMIZED_SDK_URL = *"vmfarm"* ]]; then
+			subdir=""
+			if [ $PLATFORM == "ppc32_aix" ]; then
+				subdir="ap3280"
+			elif [ $PLATFORM == "ppc64_aix" ]; then
+				subdir="ap6480"
+			elif [ $PLATFORM == "ppc64le_linux" ]; then
+				subdir="xl6480"
+			elif [ $PLATFORM == "s390x_linux" ]; then
+				subdir="xz6480"
+			elif [ $PLATFORM == "s390_zos" ]; then
+				subdir="mz3180"
+			elif [ $PLATFORM == "s390x_zos" ]; then
+				subdir="mz6480"
+			elif [ $PLATFORM == "x86-32_linux" ]; then
+				subdir="xi3280"
+			elif [ $PLATFORM == "x86-64_linux" ]; then
+				subdir="xa6480"
+			elif [ $PLATFORM == "x86-32_windows" ]; then
+				subdir="wi3280"
+			elif [ $PLATFORM == "x86-64_windows" ]; then
+				subdir="wa6480"
+			else
+				echo "There is no $PLATFORM to Artifactory vmfarm SDK mapping. Please check PLATFORM value or update the map."
+				exit 1
+			fi
+			CUSTOMIZED_SDK_URL="${CUSTOMIZED_SDK_URL}${subdir}/"
+		fi
+		CUSTOMIZED_SDK_URL=(${CUSTOMIZED_SDK_URL//\/ui\/native\//\/artifactory\/})
+		echo "downloading files from base URL $CUSTOMIZED_SDK_URL"
 		result=$(curl -k ${curl_options} ${CUSTOMIZED_SDK_URL} | grep ">[0-9]*\/<" | sed -e 's/[^0-9/ ]//g' | sed 's/\/.*$//')
 		IFS=' ' read -r -a array <<< "$result"
 		arr=(${result/ / })
@@ -192,9 +264,13 @@ getBinaryOpenjdk()
 		arr=(${download_urls/ / })
 		download_url=()
 		for n in "${arr[@]}" ; do
-			download_url+=" ${latestBuildUrl}${n}"
+			required=true
+			checkURL "$n"
+			if [ $required != false ]; then
+				download_url+=" ${latestBuildUrl}${n}"
+			fi
 		done
-	elif [ "$CUSTOMIZED_SDK_URL" != "" ]; then
+	elif [ "$SDK_RESOURCE" == "customized" ] && [ "$CUSTOMIZED_SDK_URL" != "" ]; then
 		download_url=$CUSTOMIZED_SDK_URL
 		images="test-images.tar.gz debug-image.tar.gz"
 		download_urls=($download_url)
@@ -226,7 +302,11 @@ getBinaryOpenjdk()
 			arch="x64"
 		fi
 		if [[ $arch = *"x86-32"* ]]; then
-			arch="x32"
+			if [ "$JDK_IMPL" == "openj9" ]; then
+				arch="x86-32"
+			else
+				arch="x32"
+			fi
 		fi
 		release_type="ea"
 		if [ "$SDK_RESOURCE" = "releases" ]; then
@@ -234,15 +314,37 @@ getBinaryOpenjdk()
 		fi
 
 		if [ "$JDK_IMPL" == "openj9" ]; then
-			if [ "$SDK_RESOURCE" = "nightly" ]; then
-				echo "Semeru API does not provide openj9 SDK nightly at the moment. Please use CUSTOMIZED_SDK_URL to provide the SDK URL directly."
+			if [ "$CUSTOMIZED_SDK_URL" == "" ]; then
+				echo "Please use CUSTOMIZED_SDK_URL to provide the base SDK URL for Artifactory."
 				exit 1
 			else
-				download_url="https://ibm.com/semeru-runtimes/api/v3/binary/latest/${JDK_VERSION}/${release_type}/${os}/${arch}/jdk/openj9/${heap_size}/ibm https://ibm.com/semeru-runtimes/api/v3/binary/latest/${JDK_VERSION}/${release_type}/${os}/${arch}/testimage/openj9/${heap_size}/ibm"
-				info_url="https://ibm.com/semeru-runtimes/api/v3/assets/feature_releases/${JDK_VERSION}/${release_type}?architecture=${arch}&heap_size=${heap_size}&image_type=jdk&jvm_impl=openj9&os=${os}&project=jdk&vendor=ibm https://ibm.com/semeru-runtimes/api/v3/assets/feature_releases/${JDK_VERSION}/${release_type}?architecture=${arch}&heap_size=${heap_size}&image_type=testimage&jvm_impl=openj9&os=${os}&project=jdk&vendor=ibm"
+				download_url_base="${CUSTOMIZED_SDK_URL}/${arch}_${os}/"
+				# Artifactory cannot handle duplicate slashes (//) in URL. Remove // except after http:// or https://
+				download_url_base=$(echo "$download_url_base" | sed -r 's|([^:])/+|\1/|g')
+				echo "artifactory URL: ${download_url_base}"
+				download_api_url_base=(${download_url_base//\/ui\/native\//\/artifactory\/api\/storage\/})
+				if [[ $download_api_url_base != *"artifactory/api/storage"* ]]; then
+					download_api_url_base=(${download_api_url_base//\/artifactory\//\/artifactory\/api\/storage\/})
+				fi
+				echo "use artifactory API to get the jdk and/or test images: ${download_api_url_base}"
+				download_urls=$(curl -k ${curl_options} ${download_api_url_base} | grep -E '.*\.tar\.gz"|.*\.zip"' | grep -E 'testimage|jdk|jre'| sed 's/.*"uri" : "\([^"]*\)".*/\1/')
+				arr=(${download_urls/ / })
+				download_url=()
+				download_url_base=(${download_url_base//\/ui\/native\//\/artifactory\/})
+				echo "downloading files from $latestBuildUrl"
+				for n in "${arr[@]}" ; do
+					if [[ $n =~ 'testimage' ]]; then
+						if [ "$TEST_IMAGES_REQUIRED" == "true" ]; then
+							download_url+=" ${download_url_base}${n}"
+						fi
+					elif [[ $n != *"install"* && $n != *"unsigned"* && $n != *"tap"* ]]; then
+						download_url+=" ${download_url_base}${n}"
+					fi
+				done
+				download_url=$(echo "$download_url" | sed -r 's|([^:])/+|\1/|g')
 			fi
 		else
-			download_url="https://api.adoptium.net/v3/binary/latest/${JDK_VERSION}/${release_type}/${os}/${arch}/jdk/${JDK_IMPL}/${heap_size}/adoptium?project=jdk"
+			download_url="https://api.adoptium.net/v3/binary/latest/${JDK_VERSION}/${release_type}/${os}/${arch}/jdk/${JDK_IMPL}/${heap_size}/adoptium?project=jdk https://api.adoptium.net/v3/binary/latest/${JDK_VERSION}/${release_type}/${os}/${arch}/sbom/${JDK_IMPL}/${heap_size}/adoptium?project=jdk"
 			info_url="https://api.adoptium.net/v3/assets/feature_releases/${JDK_VERSION}/${release_type}?architecture=${arch}&heap_size=${heap_size}&image_type=jdk&jvm_impl=${JDK_IMPL}&os=${os}&project=jdk&vendor=eclipse"
 
 			if [ "$JDK_VERSION" != "8" ]; then
@@ -258,6 +360,12 @@ getBinaryOpenjdk()
 	if [ "${download_url}" != "" ]; then
 		for file in $download_url
 		do
+			if [ "$ADDITIONAL_ARTIFACTS_REQUIRED" == "RI_JDK" ]; then
+				if [[ $file = *?[0-9] ]]; then
+					fileName=$(curl -k ${curl_options} ${file}/ | grep href | sed 's/.*href="//' | sed 's/".*//' |  grep '^[a-zA-Z].*')
+					file=${file}/${fileName}
+				fi
+			fi
 			executeCmdWithRetry "${file##*/}" "_ENCODE_FILE_NEW=UNTAGGED curl -OLJSk${CURL_OPTS} ${curl_options} $file"
 			rt_code=$?
 			if [ $rt_code != 0 ]; then
@@ -293,98 +401,158 @@ getBinaryOpenjdk()
 		done
 	fi
 
-	jar_files=`ls`
-	jar_file_array=(${jar_files//\\n/ })
-	last_index=$(( ${#jar_file_array[@]} - 1 ))
-
-	if [[ $last_index == 0 ]] && [[ $download_url =~ '*.tar.gz' ]]; then
-		nested_zip="${jar_file_array[0]}"
-		echo "${nested_zip} is a nested zip"
-		unzip -q $nested_zip -d .
-		rm $nested_zip
-		jar_files=`ls *jdk*.tar.gz *jre*.tar.gz *testimage*.tar.gz *debugimage*.tar.gz 2> /dev/null`
-		echo "Found files under ${nested_zip}:"
-		echo "${jar_files}"
-		jar_file_array=(${jar_files//\\n/ })
-		last_index=$(( ${#jar_file_array[@]} - 1 ))
+	jdk_files=`ls`
+	jdk_file_array=(${jdk_files//\\n/ })
+	last_index=$(( ${#jdk_file_array[@]} - 1 ))
+	if [[ $last_index == 0 ]]; then
+		if [[ $download_url =~ '*.tar.gz' ]] || [[ $download_url =~ '*.zip' ]] || [[ $jdk_files == '*.zip' ]]; then
+			nested_zip="${jdk_file_array[0]}"
+			echo "${nested_zip} is a nested zip"
+			unzip -q $nested_zip -d .
+			rm $nested_zip
+			jdk_files=$(ls *jdk*.tar.gz *jre*.tar.gz *testimage*.tar.gz *debugimage*.tar.gz *jdk*.zip *jre*.zip *testimage*.zip *debugimage*.zip tests-*.tar.gz symbols-*.tar.gz *static-libs*.tar.gz 2> /dev/null || true)
+			echo "Found files under ${nested_zip}:"
+			echo "${jdk_files}"
+			jdk_file_array=(${jdk_files//\\n/ })
+			last_index=$(( ${#jdk_file_array[@]} - 1 ))
+		fi
 	fi
 
-	# if $jar_file_array contains debug-image, move debug-image element to the end of the array
+	# if $jdk_file_array contains debug-image, move debug-image element to the end of the array
 	# debug image jar needs to be extracted after jdk as debug image jar extraction location depends on jdk structure
 	# debug image jar extracts into j2sdk-image/jre dir if it exists. Otherwise, extracts into j2sdk-image dir
-	for i in "${!jar_file_array[@]}"; do
-		if [[ "${jar_file_array[$i]}" =~ "debug-image" ]] || [[ "${jar_file_array[$i]}" =~ "debugimage" ]]; then
+	for i in "${!jdk_file_array[@]}"; do
+		if [[ "${jdk_file_array[$i]}" =~ "debug-image" ]] || [[ "${jdk_file_array[$i]}" =~ "debugimage" ]]; then
 			if [ "$i" -ne "$last_index" ]; then
-				debug_image_jar="${jar_file_array[$i]}"
+				debug_image_jar="${jdk_file_array[$i]}"
 
 				# remove the element
-				unset jar_file_array[$i]
+				unset jdk_file_array[$i]
 
 				# add $debug_image_jar to the end of the array
-				jar_file_array=( "${jar_file_array[@]}" "${debug_image_jar}" )
+				jdk_file_array=( "${jdk_file_array[@]}" "${debug_image_jar}" )
 				break
 			fi
 		fi
 	done
 
-	for jar_name in "${jar_file_array[@]}"
-		do
-			# if jar_name contains debug-image, extract into j2sdk-image/jre or j2sdk-image dir
-			# Otherwise, files will be extracted under ./tmp
-			if [[ "$jar_name" =~ "debug-image" ]] || [[ "$jar_name" =~ "debugimage" ]]; then
+	for file_name in "${jdk_file_array[@]}"
+	do
+		# Skip sbom and jmods archives when extracting
+		if [[ ! "$file_name" =~ "sbom" ]] && [[ ! "$file_name" =~ "jmods" ]]; then
+			if [[ $file_name == *xz ]]; then
+				DECOMPRESS_TOOL=xz
+			else
+				# Noting that this will be set, but not used, for zip files
+				DECOMPRESS_TOOL=gzip
+			fi
+			if [[ "$file_name" =~ "debug-image" ]] || [[ "$file_name" =~ "debugimage" ]] || [[ "$file_name" =~ "symbols-" ]]; then
+				# if file_name contains debug-image, extract into j2sdk-image/jre or j2sdk-image dir
+				# Otherwise, files will be extracted under ./tmp
 				extract_dir="./j2sdk-image"
-				if [ -d "$SDKDIR/openjdkbinary/j2sdk-image/jre" ]; then
+				if [ -d "$SDKDIR/jdkbinary/j2sdk-image/jre" ]; then
 					extract_dir="./j2sdk-image/jre"
 				fi
-				echo "Uncompressing $jar_name over $extract_dir..."
-				if [[ $jar_name == *zip ]] || [[ $jar_name == *jar ]]; then
-					unzip -q $jar_name -d $extract_dir
+				echo "Uncompressing $file_name over $extract_dir..."
+
+				# Debug image tarballs vary in top-level folders between Vendors, eg.location of bin folder
+				#     temurin: jdk-21.0.5+11-debug-image/jdk-21.0.5+11/bin
+				#     semeru:  jdk-21.0.4+7-debug-image/bin
+
+				# Unpack into a temp directory, remove 1 or maybe 2 top-level single folders, then copy over extract_dir
+				mkdir dir.$$ && cd dir.$$
+				if [[ $file_name == *zip ]] || [[ $file_name == *jar ]]; then
+					unzip -q ../$file_name
 				else
-					# some debug-image tar has parent folder ... strip it
-					if tar --version 2>&1 | grep GNU 2>&1; then
-						gzip -cd $jar_name | tar xof - -C $extract_dir --strip 1
-					else
-						mkdir dir.$$ && cd dir.$$ && gzip -cd ../$jar_name | tar xof - && cd * && tar cf - . | (cd ../../$extract_dir && tar xpf -) && cd ../.. && rm -rf dir.$$
-					fi
-				fi
-			else
-				if [ -d "$SDKDIR/openjdkbinary/tmp" ]; then
-					rm -rf $SDKDIR/openjdkbinary/tmp/*
-				else
-					mkdir $SDKDIR/openjdkbinary/tmp
-				fi
-				echo "Uncompressing file: $jar_name ..."
-				if [[ $jar_name == *zip ]] || [[ $jar_name == *jar ]]; then
-					unzip -q $jar_name -d ./tmp
-				elif [[ $jar_name == *.pax* ]]; then
-					cd ./tmp
-					pax -p xam -rzf ../$jar_name
-				else
-					gzip -cd $jar_name | (cd tmp && tar xof -)
+					$DECOMPRESS_TOOL -cd ../$file_name | tar xof -
 				fi
 
-				cd $SDKDIR/openjdkbinary/tmp
+				# Remove 1 possibly 2 top-level folders (debugimage has 2)
+				squashSingleFolderContentsToCurrentDir
+				squashSingleFolderContentsToCurrentDir
+
+				# Copy to extract_dir
+				cp -R * "../${extract_dir}" && cd .. && rm -rf dir.$$
+			else
+				if [ -d "$SDKDIR/jdkbinary/tmp" ]; then
+					rm -rf $SDKDIR/jdkbinary/tmp/*
+				else
+					mkdir $SDKDIR/jdkbinary/tmp
+				fi
+				echo "Uncompressing file: $file_name ..."
+				if [[ $file_name == *zip ]] || [[ $file_name == *jar ]]; then
+					unzip -q $file_name -d ./tmp
+				elif [[ $file_name == *.pax* ]]; then
+					cd ./tmp
+					pax -p xam -rzf ../$file_name
+				else
+					$DECOMPRESS_TOOL -cd $file_name | (cd tmp && tar xof -)
+				fi
+
+				cd $SDKDIR/jdkbinary/tmp
+				echo "List files in jdkbinary folder..."
+				ls -l $SDKDIR/jdkbinary
+				echo "List files in jdkbinary/tmp folder..."
+				ls -l
 				jar_dirs=`ls -d */`
 				jar_dir_array=(${jar_dirs//\\n/ })
 				len=${#jar_dir_array[@]}
 				if [ "$len" == 1 ]; then
 					jar_dir_name=${jar_dir_array[0]}
-					if [[ "$jar_dir_name" =~ "test-image" ]] && [ "$jar_dir_name" != "openjdk-test-image" ]; then
-						mv $jar_dir_name ../openjdk-test-image
+					if [[ "$jar_dir_name" =~ "test-image" ]] || [[ "$jar_dir_name" =~ "tests-" ]]; then
+						if [ "$jar_dir_name" != "openjdk-test-image" ]; then
+							moveDirectorySafely $jar_dir_name ../openjdk-test-image
+						fi
+					elif [[ "$jar_dir_name" =~ "static-libs" ]]; then
+						moveDirectorySafely $jar_dir_name ../static-libs
+                                        elif [[ "$jar_dir_name" =~ jdk.*-src/ ]]; then
+                                                moveDirectorySafely $jar_dir_name ../source-image
 					elif [[ "$jar_dir_name" =~ jre* ]] && [ "$jar_dir_name" != "j2re-image" ]; then
-						mv $jar_dir_name ../j2re-image
+						moveDirectorySafely $jar_dir_name ../j2re-image
 					elif [[ "$jar_dir_name" =~ jdk* ]] && [ "$jar_dir_name" != "j2sdk-image" ]; then
-						mv $jar_dir_name ../j2sdk-image
+						# If test sdk has already been expanded, this one must be the additional sdk
+						isAdditional=0
+						if [ -f "./j2sdk-image/release" ]; then
+							isAdditional=1
+						else
+							if [ "$ADDITIONAL_ARTIFACTS_REQUIRED" == "RI_JDK" ]; then
+								# Check release info
+								if [ -d "./$jar_dir_name/Contents" ]; then # Mac
+									release_info=$( cat ./$jar_dir_name/Contents/Home/release )
+									UNZIPPED_ADDITIONAL_SDK="./$jar_dir_name/Contents/Home/"
+								else
+									release_info=$( cat ./$jar_dir_name/release )
+									UNZIPPED_ADDITIONAL_SDK="./$jar_dir_name/"
+								fi
+								if [[ "$release_info" == *"Oracle"* ]]; then
+									isAdditional=1
+								fi
+							fi
+						fi
+						if [ $isAdditional == 1 ]; then
+							if [ -d "$SDKDIR/additionaljdkbinary" ]; then
+								rm -rf $SDKDIR/additionaljdkbinary
+							else
+								mkdir $SDKDIR/additionaljdkbinary
+							fi
+							mv $UNZIPPED_ADDITIONAL_SDK/* $SDKDIR/additionaljdkbinary
+							echo "RI JDK available at $SDKDIR/additionaljdkbinary/"
+							echo "RI JDK version:"
+							$SDKDIR/additionaljdkbinary/bin/java -version
+						else
+							moveDirectorySafely $jar_dir_name ../j2sdk-image
+						fi
 					# The following only needed if openj9 has a different image name convention
 					elif [ "$jar_dir_name" != "j2sdk-image" ]; then
-						mv $jar_dir_name ../j2sdk-image
+						moveDirectorySafely $jar_dir_name ../j2sdk-image
 					fi
 				elif [ "$len" -gt 1 ]; then
-					mv ../tmp ../j2sdk-image
+					moveDirectorySafely ../tmp ../j2sdk-image
 				fi
-				cd $SDKDIR/openjdkbinary
+				cd $SDKDIR/jdkbinary
 			fi
-		done
+		fi
+	done
 
 	if [ "$PLATFORM" = "s390x_zos" ]; then
 		chmod -R 755 j2sdk-image
@@ -395,7 +563,7 @@ checkURL() {
 	local filename="$1"
 	if [[ $filename =~ "test-image" ]]; then
 		required=$TEST_IMAGES_REQUIRED
-	elif [[ $filename =~ "debug-image" ]] || [[ "$jar_name" =~ "debugimage" ]]; then
+	elif [[ $filename =~ "debug-image" ]] || [[ "$file_name" =~ "debugimage" ]]; then
 		required=$DEBUG_IMAGES_REQUIRED
 	fi
 }
@@ -445,7 +613,6 @@ getTestKitGen()
 	echo "git checkout -q -f $tkg_sha"
 	git checkout -q -f $tkg_sha
 
-	checkTestRepoSHAs
 }
 
 getCustomJtreg()
@@ -473,7 +640,7 @@ executeCmdWithRetry()
 			sleep $sleep_time
 
 			echo "check for $1. If found, the file will be removed."
-			if [ -f "$1" ]; then
+			if [ "$1" != "" ] && [ -f "$1" ]; then
 				echo "remove $1 before retry..."
 				rm $1
 			fi
@@ -483,8 +650,8 @@ executeCmdWithRetry()
 		rt_code=$?
 		count=$(( $count + 1 ))
 	done
-	return "$rt_code"
 	set -e
+	return "$rt_code"
 }
 
 getFunctionalTestMaterial()
@@ -497,7 +664,7 @@ getFunctionalTestMaterial()
 		OPENJ9_BRANCH="-b $OPENJ9_BRANCH"
 	fi
 
-	executeCmdWithRetry "openj9" "git clone --depth 1 $OPENJ9_BRANCH $OPENJ9_REPO"
+	executeCmdWithRetry "openj9" "git clone --depth 1 --reference-if-able ${HOME}/openjdk_cache $OPENJ9_BRANCH $OPENJ9_REPO"
 	rt_code=$?
 	if [ $rt_code != 0 ]; then
 		echo "git clone error code: $rt_code"
@@ -508,8 +675,7 @@ getFunctionalTestMaterial()
 	then
 		echo "update to openj9 sha: $OPENJ9_SHA"
 		cd openj9
-		echo "git fetch -q --unshallow"
-		git fetch -q --unshallow
+		executeCmdWithRetry "" "git fetch -q --unshallow"
 		if ! git checkout $OPENJ9_SHA; then
 			echo "SHA not yet found. Continue fetching PR refs and tags..."
 			echo "git fetch -q --tags $OPENJ9_REPO +refs/pull/*:refs/remotes/origin/pr/*"
@@ -528,6 +694,7 @@ getFunctionalTestMaterial()
 
 	checkOpenJ9RepoSHA
 
+	ls -l
 	mv openj9/test/TestConfig TestConfig
 	mv openj9/test/Utils Utils
 	if [ -d functional ]; then
@@ -535,75 +702,171 @@ getFunctionalTestMaterial()
 	else
 		mv openj9/test/functional functional
 	fi
+   	
+	cd openj9
+	git rm -rqf .
+	git clean -fxd
+	cd $TESTDIR
+}
 
-	rm -rf openj9
-
-	if [ "$VENDOR_REPOS" != "" ]; then
-		declare -a vendor_repos_array
-		declare -a vendor_branches_array
-		declare -a vendor_shas_array
-		declare -a vendor_dirs_array
-
-		# convert VENDOR_REPOS to array
-		vendor_repos_array=(`echo $VENDOR_REPOS | sed 's/,/\n/g'`)
-
-		if [ "$VENDOR_BRANCHES" != "" ]; then
-			# convert VENDOR_BRANCHES to array
-			vendor_branches_array=(`echo $VENDOR_BRANCHES | sed 's/,/\n/g'`)
-		fi
-
-		if [ "$VENDOR_SHAS" != "" ]; then
-			#convert VENDOR_SHAS to array
-			vendor_shas_array=(`echo $VENDOR_SHAS | sed 's/,/\n/g'`)
-		fi
-
-		if [ "$VENDOR_DIRS" != "" ]; then
-			#convert VENDOR_DIRS to array
-			vendor_dirs_array=(`echo $VENDOR_DIRS | sed 's/,/\n/g'`)
-		fi
-
-		for i in "${!vendor_repos_array[@]}"; do
-			# clone vendor source
-			repoURL=${vendor_repos_array[$i]}
-			branch=${vendor_branches_array[$i]}
-			sha=${vendor_shas_array[$i]}
-			dir=${vendor_dirs_array[$i]}
-			dest="vendor_${i}"
-
-			branchOption=""
-			if [ "$branch" != "" ]; then
-				branchOption="-b $branch"
+moveComplianceRepoToJckRun() {
+	echo "*************************************************************************"
+	echo "* Replacing jenkins_home/jck_run contents with compliance_repo/jck_run   "
+	echo "*************************************************************************"
+	
+	# TESTDIR is <agent home>/workspace/<job>/aqa-tests.
+	jenkins_home="$(cd "$TESTDIR/../../.." && pwd)"
+	echo "Jenkins home: ${jenkins_home}"
+	
+	if [ -d "$TESTDIR/jck_run" ]; then
+		echo "Cleaning ${jenkins_home}/jck_run/arctic folder prior to extract"
+		rm -rf "${jenkins_home}/jck_run/arctic"
+		
+		echo "Copying jck_run directory to ${jenkins_home}"
+		cp -r "$TESTDIR/jck_run" "${jenkins_home}/" 2>&1
+		
+		if [ $? -eq 0 ]; then
+			echo "Successfully copied jck_run to ${jenkins_home}"
+			
+			# Set permissions if not on Windows
+			if [[ ! "$PLATFORM" == *"windows"* ]]; then
+				chgrp jck "${jenkins_home}/jck_run" 2>/dev/null || echo "Warning: Could not change group to jck"
+				chmod g+s "${jenkins_home}/jck_run" 2>/dev/null || echo "Warning: Could not set setgid bit"
 			fi
-
-			echo "git clone ${branchOption} $repoURL $dest"
-			git clone -q --depth 1 $branchOption $repoURL $dest
-
-			if [ "$sha" != "" ]; then
-				cd $dest
-				echo "git fetch -q --unshallow"
-				git fetch -q --unshallow
-				echo "update to $sha"
-				git checkout $sha
-				cd $TESTDIR
-			fi
-
-			# move resources
-			if [ "$dir" != "" ] && [ -d $dest/$dir ]; then
-				echo "Stage $dest/$dir to $TESTDIR/$dir"
-				# already in TESTDIR, thus copy $dir to current directory
-				cp -r $dest/$dir ./
-				if [[ "$PLATFORM" == *"zos"* ]]; then
-					cp -r $dest/.git ./$dir
+			
+			# Copy scripts folder to jck_run
+			if [ -d "$TESTDIR/scripts" ]; then
+				echo "Copying scripts folder to jck_run"
+				cp -r "$TESTDIR/scripts" "${jenkins_home}/jck_run/" 2>&1
+				
+				if [ $? -eq 0 ]; then
+					echo "Successfully copied scripts to ${jenkins_home}/jck_run"
+				else
+					echo "Warning: Failed to copy scripts folder"
 				fi
-			else
-				echo "Stage $dest to $TESTDIR"
-				# already in TESTDIR, thus copy the entire vendor repo content to current directory
-				cp -r $dest/* ./
 			fi
+			
+			# Set final permissions if not on Windows
+			if [[ ! "$PLATFORM" == *"windows"* ]]; then
+				chgrp -R jck "${jenkins_home}/jck_run" 2>/dev/null || echo "Warning: Could not recursively change group to jck"
+				chmod -R 775 "${jenkins_home}/jck_run" 2>/dev/null || echo "Warning: Could not set permissions to 775"
+			fi
+		else
+			echo "Error: Failed to copy jck_run directory"
+			return 1
+		fi
+	else
+		echo "Warning: jck_run directory not found in $TESTDIR"
+	fi
+	
+	echo "*************************************************************************"
+}
 
-			# clean up
-			rm -rf $dest
-		done
+getVendorTestMaterial() {
+	echo "get vendor test material..."
+	cd $TESTDIR
+
+	declare -a vendor_repos_array
+	declare -a vendor_branches_array
+	declare -a vendor_shas_array
+	declare -a vendor_dirs_array
+	local is_compliance_repo=false
+
+	# convert VENDOR_REPOS to array
+	vendor_repos_array=(`echo $VENDOR_REPOS | sed 's/,/\n/g'`)
+
+	if [ "$VENDOR_BRANCHES" != "" ]; then
+		# convert VENDOR_BRANCHES to array
+		vendor_branches_array=(`echo $VENDOR_BRANCHES | sed 's/,/\n/g'`)
+	fi
+
+	if [ "$VENDOR_SHAS" != "" ]; then
+		#convert VENDOR_SHAS to array
+		vendor_shas_array=(`echo $VENDOR_SHAS | sed 's/,/\n/g'`)
+	fi
+
+	if [ "$VENDOR_DIRS" != "" ]; then
+		#convert VENDOR_DIRS to array
+		vendor_dirs_array=(`echo $VENDOR_DIRS | sed 's/,/\n/g'`)
+	fi
+
+	for i in "${!vendor_repos_array[@]}"; do
+		# clone vendor source
+		repoURL=${vendor_repos_array[$i]}
+		branch=${vendor_branches_array[$i]}
+		sha=${vendor_shas_array[$i]}
+		dir=${vendor_dirs_array[$i]}
+		dest="vendor_${i}"
+		echo "vendor repo is $repoURL"
+		branchOption=""
+		if [ "$branch" != "" ]; then
+			branchOption="-b $branch"
+		fi
+
+		# Check if this is a compliance repo
+		if [[ "$repoURL" == *"compliance"* ]]; then
+			is_compliance_repo=true
+			echo "Compliance repository detected: $repoURL"
+		fi
+
+		if [[ "$dir" =~ "jck" ]]; then
+			echo "BUILD_LIST is $BUILD_LIST"
+			if [[ "$BUILD_LIST" =~ "jck" || "$BUILD_LIST" =~ "external" ||"$BUILD_LIST" =~ "all" ]]; then
+				echo "Remove existing subdir. $repoURL will be used..."
+				rm -rf jck
+			else
+				echo "Skip git clone $repoURL"
+				continue
+			fi
+		fi
+		
+		echo "git clone ${branchOption} $repoURL $dest"
+		git clone -q --depth 1 $branchOption $repoURL $dest
+
+		if [ "$sha" != "" ]; then
+			cd $dest
+			echo "git fetch -q --unshallow"
+			git fetch -q --unshallow
+			echo "update to $sha"
+			git checkout $sha
+			cd $TESTDIR
+		fi
+
+		echo "check vendor repo sha"
+		repoName=$(basename $repoURL .git)
+		checkRepoSHA $dest $repoName
+
+		# move resources
+		if [ "$dir" != "" ] && [ -d $dest/$dir ]; then
+			echo "Stage $dest/$dir to $TESTDIR/$dir"
+			# already in TESTDIR, thus copy $dir to current directory
+			cp -r $dest/$dir ./
+			if [[ "$PLATFORM" == *"zos"* ]]; then
+				cp -r $dest/.git ./$dir
+			fi
+		else
+			echo "Stage $dest to $TESTDIR"
+			# already in TESTDIR, thus copy the entire vendor repo content to current directory
+			cp -r $dest/* ./
+		fi
+
+		# clean up
+		cd $dest
+		git rm -rqf .
+		git clean -fxd
+		cd $TESTDIR
+
+	done
+	
+	# After processing all vendor repos, check if we need to move compliance repo to jck_run
+	if [ "$is_compliance_repo" = true ] && [ "$SETUP_JCK_RUN" = "true" ]; then
+		echo "SETUP_JCK_RUN is true and compliance repo detected"
+		if [[ "$BUILD_LIST" =~ "jck" ]]; then
+			echo "BUILD_LIST contains 'jck', proceeding with jck_run setup"
+			moveComplianceRepoToJckRun
+		else
+			echo "BUILD_LIST does not contain 'jck', skipping jck_run setup"
+		fi
 	fi
 }
 
@@ -611,7 +874,7 @@ testJavaVersion()
 {
 	# use environment variable TEST_JDK_HOME to run java -version
 	if [ "$TEST_JDK_HOME" = "" ]; then
-		TEST_JDK_HOME=$SDKDIR/openjdkbinary/j2sdk-image
+		TEST_JDK_HOME=$SDKDIR/jdkbinary/j2sdk-image
 	fi
 	_java=${TEST_JDK_HOME}/bin/java
 	_release=${TEST_JDK_HOME}/release
@@ -634,10 +897,10 @@ testJavaVersion()
 		# Search javac as java may not be unique
 		if [[ "$CODE_COVERAGE" == "true" ]]; then
 			echo "${TEST_JDK_HOME}/build/bin/java does not exist! Searching under TEST_JDK_HOME: ${TEST_JDK_HOME}..."
-			javac_path=`find ${TEST_JDK_HOME} \( -path "*/images/jdk/bin/javac" -o -path "*/images/jdk/bin/javac.exe" \)`
+			javac_path=`find ${TEST_JDK_HOME} \( -name javac -o -name javac.exe \) | egrep '/images/jdk/bin/javac$|/images/jdk/bin/javac.exe$'`
 		else
 			echo "${TEST_JDK_HOME}/bin/java does not exist! Searching under TEST_JDK_HOME: ${TEST_JDK_HOME}..."
-			javac_path=`find ${TEST_JDK_HOME} \( -path "*/bin/javac" -o -path "*/bin/javac.exe" \)`
+			javac_path=`find ${TEST_JDK_HOME} \( -name javac -o -name javac.exe \) | egrep 'bin/javac$|bin/javac.exe$'`
 		fi
 		if [ "$javac_path" != "" ]; then
 			echo "javac_path: ${javac_path}"
@@ -665,28 +928,10 @@ testJavaVersion()
 
 checkRepoSHA()
 {
-	sha_file="$TESTDIR/TKG/SHA.txt"
 	testenv_file="$TESTDIR/testenv/testenv.properties"
-
-	echo "$TESTDIR/TKG/scripts/getSHA.sh --repo_dir $1 --output_file $sha_file"
-	$TESTDIR/TKG/scripts/getSHA.sh --repo_dir $1 --output_file $sha_file
 
 	echo "$TESTDIR/TKG/scripts/getTestenvProperties.sh --repo_dir $1 --output_file $testenv_file --repo_name $2"
 	$TESTDIR/TKG/scripts/getTestenvProperties.sh --repo_dir $1 --output_file $testenv_file --repo_name $2
-}
-
-checkTestRepoSHAs()
-{
-	echo "check adoptium repo and TKG repo SHA"
-
-	output_file="$TESTDIR/TKG/SHA.txt"
-	if [ -e ${output_file} ]; then
-		echo "rm $output_file"
-		rm ${output_file}
-	fi
-
-	checkRepoSHA "$TESTDIR" "ADOPTOPENJDK"
-	checkRepoSHA "$TESTDIR/TKG" "TKG"
 }
 
 checkOpenJ9RepoSHA()
@@ -697,16 +942,32 @@ checkOpenJ9RepoSHA()
 
 parseCommandLineArgs "$@"
 if [ "$USE_TESTENV_PROPERTIES" = true ]; then
+	teFile="./testenv/testenv.properties"
 	if [[ "$PLATFORM" == *"zos"* ]]; then
 		echo "load ./testenv/testenv_zos.properties"
 		source ./testenv/testenv_zos.properties
+		teFile="./testenv/testenv_zos.properties"
+	elif [[ "$PLATFORM" == *"arm"* ]] && [[ "$JDK_VERSION" == "8" ]] ; then
+		echo "load ./testenv/testenv_arm32.properties"
+		source ./testenv/testenv_arm32.properties
+		teFile="./testenv/testenv_arm32.properties"
 	else
 		echo "load ./testenv/testenv.properties"
 		source ./testenv/testenv.properties
 	fi
+	if [[ $JDK_IMPL != "openj9" && $JDK_IMPL != "ibm" ]]; then
+		echo "Running checkTags with $teFile and $JDK_VERSION"
+		./scripts/testenv/checkTags.sh $teFile $JDK_VERSION
+	fi
 else
 	> ./testenv/testenv.properties
 fi
+
+# unset LD_LIBRARY_PATH workaround for issue https://github.com/adoptium/infrastructure/issues/2934
+if [[ $JDK_IMPL == 'hotspot' && $JDK_VERSION == '8' && $PLATFORM =~ 'alpine-linux' ]]; then
+	unset LD_LIBRARY_PATH
+fi
+
 if [ "$SDKDIR" != "" ]; then
 	getBinaryOpenjdk
 	testJavaVersion
@@ -726,4 +987,8 @@ fi
 
 if [ $CLONE_OPENJ9 != "false" ]; then
 	getFunctionalTestMaterial
+fi
+
+if [ "$VENDOR_REPOS" != "" ]; then
+	getVendorTestMaterial
 fi

@@ -14,6 +14,7 @@
 #
 
 source $(dirname "$0")/common_functions.sh
+source $(dirname "$0")/provider.sh
 
 # Generate the common license and copyright header
 print_legal() {
@@ -75,30 +76,58 @@ sanitize_test_names() {
 
 print_image_args() {
     local file=$1
-    local os=$2
-    local version=$3
-    local vm=$4
-    local package=$5
-    local build=$6
+    local test=$2
+    local os=$3
+    local version=$4
+    local vm=$5
+    local package=$6
+    local build=$7
+    local base_docker_registry_dir="$8"
 
-    image_name="eclipse-temurin"
-    tag=""
-    if [[ "${package}" == "jre" ]]; then
-        tag="${version}-jre"
-    else 
-        tag="${version}-jdk"
-    fi
+    image_name="$(getTemurinImageName)"
+    tag="$(getTemurinImageTag "${version}" "${package}")"
     if [[ "${vm}" == "openj9" ]]; then
-        image_name="ibm-semeru-runtimes"
-        tag=open-${tag}
+        if  [[ "${os}" == "ubuntu" ]]; then
+            image_name="$(getOpenJ9ImageName)"
+            tag="$(getOpenJ9ImageTag "${version}" "${package}")"
+        elif [[ "${os}" == *"ubi"* && "${test}" != *"criu"* ]]; then
+            if isExternalImageEnabled ; then
+              echo "openj9 ubi and custom EXTERNAL_AQA_IMAGE are not compatible"
+              exit 1
+            fi
+            image_name="registry.access.redhat.com/$base_docker_registry_dir"
+            tag="latest"
+            EXTERNAL_AQA_IMAGE="${image_name}:${tag}"
+        else
+            if isExternalImageEnabled ; then
+              echo "openj9 ubi and custom EXTERNAL_AQA_IMAGE are not compatible"
+              exit 1
+            fi
+            # os is ubi, and test is criu
+            # temporarily all ubi based testing use internal base image
+            image_name="$DOCKER_REGISTRY_URL/$base_docker_registry_dir"
+            tag="latest"
+            EXTERNAL_AQA_IMAGE="${image_name}:${tag}"
+        fi
     fi
     image="${image_name}:${tag}"
 
-    echo -e "ARG IMAGE=${image}" \
+    if isExternalImageEnabled ; then
+        os=$(getImageOs)
+        echo -e \
+           "ARG IMAGE=${image}" \
           "\nARG OS=${os}" \
           "\nARG IMAGE_VERSION=nightly" \
           "\nARG TAG=${tag}" \
           "\nFROM \$IMAGE\n" >> ${file}
+    else
+        echo -e \
+           "ARG IMAGE=${image}" \
+          "\nARG OS=${os}" \
+          "\nARG IMAGE_VERSION=nightly" \
+          "\nARG TAG=${tag}" \
+          "\nFROM \$IMAGE\n" >> ${file}
+    fi
 }
 
 print_test_tag_arg() {
@@ -112,14 +141,17 @@ print_test_tag_arg() {
     echo -e "ARG ${test}=${tag}\n" >> ${file}
 }
 
+print_result_comment_arg() {
+    local file=$1
+    echo -e "ENV RESULT_COMMENT=\"IN CONTAINER($(getProviderTile))\"\n" >> ${file}
+}
 
 # Select the ubuntu OS packages
 print_ubuntu_pkg() {
     local file=$1
-    local packages=$2
-
     echo -e "RUN apt-get update \\" \
             "\n\t&& apt-get install -qq -y --no-install-recommends software-properties-common \\" \
+            "\n\t&& apt-get install -qq -y --no-install-recommends gnupg \\" \
             "\n\t&& add-apt-repository ppa:ubuntu-toolchain-r/test \\" \
             "\n\t&& apt-get update \\" \
             "\n\t&& apt-get install -y --no-install-recommends ${packages} \\" \
@@ -127,48 +159,101 @@ print_ubuntu_pkg() {
             "\n" >> ${file}
 }
 
+# Select the ubuntu OS packages
+print_ubi_pkg() {
+    local file=$1
+    echo -e "RUN dnf install -y ${packages} \\" \
+            "\n\t&& dnf clean all " >> ${file}
+    echo -e "\nENV LANG='en_US.UTF-8' LANGUAGE='en_US:en' LC_ALL='en_US.UTF-8'" >> ${file}
+}
+
+# Install JDK
+print_jdk_install() {
+    local file=$1
+    local os=$2
+    local platform=$3
+
+    # JDK install is only needed for ubi image, and the installed jdk requires criu support, and will be replaced by mounted jdk during test
+    echo -e "\nRUN set -eux; \\" \
+            "\n\t case \"${platform}\" in \\" \
+            "\n\t  *x86-64*) \\" \
+            "\n\t     BUILD_ID_LAST_SUCCESS=\$(wget -qO- https://openj9-jenkins.osuosl.org/job/Build_JDK11_x86-64_linux_Nightly/lastSuccessfulBuild/buildNumber); \\" \
+            "\n\t     BINARY_URL=\$(wget -qO- https://openj9-jenkins.osuosl.org/job/Build_JDK11_x86-64_linux_Nightly/lastSuccessfulBuild/consoleText | grep -Po \"(?<=Deploying artifact: )https://openj9-artifactory.osuosl.org/artifactory/ci-openj9/Build_JDK11_x86-64_linux_Nightly/\${BUILD_ID_LAST_SUCCESS}/OpenJ9-JDK11-x86-64_linux.*tar.gz\"); \\" \
+            "\n\t     ;; \\" \
+            "\n\t  *aarch64*) \\" \
+            "\n\t     BUILD_ID_LAST_SUCCESS=\$(wget -qO- https://openj9-jenkins.osuosl.org/job/Build_JDK11_aarch64_linux_Nightly/lastSuccessfulBuild/buildNumber); \\" \
+            "\n\t     BINARY_URL=\$(wget -qO- https://openj9-jenkins.osuosl.org/job/Build_JDK11_aarch64_linux_Nightly/lastSuccessfulBuild/consoleText | grep -Po \"(?<=Deploying artifact: )https://openj9-artifactory.osuosl.org/artifactory/ci-openj9/Build_JDK11_aarch64_linux_Nightly/\${BUILD_ID_LAST_SUCCESS}/OpenJ9-JDK11-aarch64_linux.*tar.gz\"); \\" \
+            "\n\t     ;; \\" \
+            "\n\t  *390*) \\" \
+            "\n\t     BUILD_ID_LAST_SUCCESS=\$(wget -qO- https://openj9-jenkins.osuosl.org/job/Build_JDK11_s390x_linux_Nightly/lastSuccessfulBuild/buildNumber); \\" \
+            "\n\t     BINARY_URL=\$(wget -qO- https://openj9-jenkins.osuosl.org/job/Build_JDK11_s390x_linux_Nightly/lastSuccessfulBuild/consoleText | grep -Po \"(?<=Deploying artifact: )https://openj9-artifactory.osuosl.org/artifactory/ci-openj9/Build_JDK11_s390x_linux_Nightly/\${BUILD_ID_LAST_SUCCESS}/OpenJ9-JDK11-s390x_linux.*tar.gz\"); \\" \
+            "\n\t     ;; \\" \
+            "\n\t  *ppc*) \\" \
+            "\n\t     BUILD_ID_LAST_SUCCESS=\$(wget -qO- https://openj9-jenkins.osuosl.org/job/Build_JDK11_ppc64le_linux_Nightly/lastSuccessfulBuild/buildNumber); \\" \
+            "\n\t     BINARY_URL=\$(wget -qO- https://openj9-jenkins.osuosl.org/job/Build_JDK11_ppc64le_linux_Nightly/lastSuccessfulBuild/consoleText | grep -Po \"(?<=Deploying artifact: )https://openj9-artifactory.osuosl.org/artifactory/ci-openj9/Build_JDK11_ppc64le_linux_Nightly/\${BUILD_ID_LAST_SUCCESS}/OpenJ9-JDK11-ppc64le_linux.*tar.gz\"); \\" \
+            "\n\t     ;; \\" \
+            "\n\t  *) \\" \
+            "\n\t     echo \"Unsupported platform \"; \\" \
+            "\n\t     exit 1; \\" \
+            "\n\t     ;; \\" \
+            "\n\t esac; \\" \
+            "\n\t curl -LfsSo /tmp/openjdk.tar.xz \${BINARY_URL}; \\" \
+            "\n\t mkdir /tmp/jdk-extract; \\" \
+            "\n\t cd /tmp/jdk-extract; \\" \
+            "\n\t tar -xf /tmp/openjdk.tar.xz --strip-components=1; \\" \
+            "\n\t ./bin/jlink --no-header-files --no-man-pages --compress=2 --add-modules java.base,java.compiler,java.datatransfer,java.desktop,java.instrument,java.logging,java.management,java.management.rmi,java.naming,java.net.http,java.prefs,java.rmi,java.scripting,java.se,java.security.jgss,java.security.sasl,java.smartcardio,java.sql,java.sql.rowset,java.transaction.xa,java.xml,java.xml.crypto,jdk.accessibility,jdk.attach,jdk.charsets,jdk.compiler,jdk.crypto.cryptoki,jdk.crypto.ec,jdk.dynalink,jdk.editpad,jdk.httpserver,jdk.internal.ed,jdk.internal.jvmstat,jdk.internal.le,jdk.internal.opt,jdk.jartool,jdk.javadoc,jdk.jcmd,jdk.jconsole,jdk.jdeps,jdk.jdi,jdk.jdwp.agent,jdk.jlink,jdk.jshell,jdk.jsobject,jdk.localedata,jdk.management,jdk.management.agent,jdk.naming.dns,jdk.naming.ldap,jdk.naming.rmi,jdk.net,jdk.pack,jdk.rmic,jdk.scripting.nashorn,jdk.scripting.nashorn.shell,jdk.sctp,jdk.security.auth,jdk.security.jgss,jdk.unsupported,jdk.unsupported.desktop,jdk.xml.dom,jdk.zipfs,openj9.criu,openj9.cuda,openj9.dataaccess,openj9.dtfj,openj9.dtfjview,openj9.gpu,openj9.jvm,openj9.sharedclasses,openj9.traceformat,openj9.zosconditionhandling --output /opt/java/openjdk; \\" \
+            "\n\t rm -rf /tmp/jdk-extract; \\" \
+            "\n\t rm -rf /tmp/openjdk.tar.xz; " \
+             "\n" >> ${file}
+
+    echo -e "\nENV JAVA_HOME=/opt/java/openjdk \\" \
+            "\n\t PATH=\"/opt/java/openjdk/bin:\$PATH\" " \
+            "\n" >> ${file}
+
+    echo -e "\nENV JAVA_TOOL_OPTIONS=\"$JAVA_TOOL_OPTIONS -XX:+IgnoreUnrecognizedVMOptions -XX:+IdleTuningGcOnIdle\" " \
+            "\n" >> ${file}
+
+    echo -e "\nENV RANDFILE=/tmp/.rnd  \\" \
+            "\n\t OPENJ9_JAVA_OPTIONS=\"$OPENJ9_JAVA_OPTIONS -XX:+IgnoreUnrecognizedVMOptions -XX:+IdleTuningGcOnIdle -Dosgi.checkConfiguration=false\" " \
+            "\n" >> ${file}
+
+}
+
 # Install Ant
 print_ant_install() {
     local file=$1
     local ant_version=$2
+    local os=$3
+    if isExternalImageEnabled ; then
+        os=$(getImageOs)
+    fi
 
     echo -e "ARG ANT_VERSION=${ant_version}" \
           "\nENV ANT_VERSION=\$ANT_VERSION" \
           "\nENV ANT_HOME=/opt/ant" \
-          "\n\n# Install Ant" \
-          "\nRUN wget --no-verbose --no-check-certificate --no-cookies http://archive.apache.org/dist/ant/binaries/apache-ant-\${ANT_VERSION}-bin.tar.gz \\" \
-          "\n\t&& wget --no-verbose --no-check-certificate --no-cookies http://archive.apache.org/dist/ant/binaries/apache-ant-\${ANT_VERSION}-bin.tar.gz.sha512 \\" >> ${file}
+          "\n\n# Install Ant" >> ${file}
 
-    echo -e "\t&& echo \"\$(cat apache-ant-\${ANT_VERSION}-bin.tar.gz.sha512) apache-ant-\${ANT_VERSION}-bin.tar.gz\" | sha512sum -c \\" >> ${file}
-
-    echo -e "\t&& tar -zvxf apache-ant-\${ANT_VERSION}-bin.tar.gz -C /opt/ \\" \
+    if [[ "${os}" == *"ubi"* ]]; then
+        echo -e "\nRUN cd /tmp \\" \
+            "\n\t&& wget --progress=dot:mega -O ant.zip https://archive.apache.org/dist/ant/binaries/apache-ant-\${ANT_VERSION}-bin.zip \\" \
+            "\n\t&& unzip -q ant.zip -d /opt \\" \
             "\n\t&& ln -s /opt/apache-ant-\${ANT_VERSION} /opt/ant \\" \
-            "\n\t&& rm -f apache-ant-\${ANT_VERSION}-bin.tar.gz \\" \
-            "\n\t&& rm -f apache-ant-\${ANT_VERSION}-bin.tar.gz.sha512" \
-            "\n\n# Add Ant to PATH" \
-            "\nENV PATH \${PATH}:\${ANT_HOME}/bin" \
+            "\n\t&& ln -s /opt/ant/bin/ant /usr/bin/ant " \
             "\n" >> ${file}
-}
+    else
+        echo -e "\nRUN wget --no-verbose --no-check-certificate --no-cookies http://archive.apache.org/dist/ant/binaries/apache-ant-\${ANT_VERSION}-bin.tar.gz \\" \
+            "\n\t&& wget --no-verbose --no-check-certificate --no-cookies http://archive.apache.org/dist/ant/binaries/apache-ant-\${ANT_VERSION}-bin.tar.gz.sha512 \\" >> ${file}
 
-# Install Ant Contrib
-print_ant_contrib_install() {
-    local file=$1
-    local ant_contrib_version=$2
+        echo -e "\t&& echo \"\$(cat apache-ant-\${ANT_VERSION}-bin.tar.gz.sha512) apache-ant-\${ANT_VERSION}-bin.tar.gz\" | sha512sum -c \\" >> ${file}
 
-    echo -e "ARG ANT_CONTRIB_VERSION=${ant_contrib_version}" \
-          "\nENV ANT_CONTRIB_VERSION=\$ANT_CONTRIB_VERSION" \
-          "\n\n# Install Ant Contrib" \
-          "\nRUN wget --no-verbose --no-check-certificate --no-cookies https://sourceforge.net/projects/ant-contrib/files/ant-contrib/\${ANT_CONTRIB_VERSION}/ant-contrib-\${ANT_CONTRIB_VERSION}-bin.tar.gz \\" \
-          "\n\t&& wget --no-verbose --no-check-certificate --no-cookies https://sourceforge.net/projects/ant-contrib/files/ant-contrib/\${ANT_CONTRIB_VERSION}/ant-contrib-\${ANT_CONTRIB_VERSION}-bin.tar.gz.md5 \\" >> ${file}
-
-    echo -e "\t&& echo \"\$(cat ant-contrib-\${ANT_CONTRIB_VERSION}-bin.tar.gz.md5) ant-contrib-\${ANT_CONTRIB_VERSION}-bin.tar.gz\" | md5sum -c \\" >> ${file}
-
-    echo -e "\t&& tar -zvxf ant-contrib-\${ANT_CONTRIB_VERSION}-bin.tar.gz -C /tmp/ \\" \
-            "\n\t&& mv /tmp/ant-contrib/ant-contrib-\${ANT_CONTRIB_VERSION}.jar \${ANT_HOME}/lib/ant-contrib.jar \\" \
-            "\n\t&& rm -rf /tmp/ant-contrib \\" \
-            "\n\t&& rm -f ant-contrib-\${ANT_CONTRIB_VERSION}-bin.tar.gz \\" \
-            "\n\t&& rm -f ant-contrib-\${ANT_CONTRIB_VERSION}-bin.tar.gz.md5" \
-            "\n" >> ${file}
+        echo -e "\t&& tar -zvxf apache-ant-\${ANT_VERSION}-bin.tar.gz -C /opt/ \\" \
+                "\n\t&& ln -s /opt/apache-ant-\${ANT_VERSION} /opt/ant \\" \
+                "\n\t&& rm -f apache-ant-\${ANT_VERSION}-bin.tar.gz \\" \
+                "\n\t&& rm -f apache-ant-\${ANT_VERSION}-bin.tar.gz.sha512" \
+                "\n\n# Add Ant to PATH" \
+                "\nENV PATH \${PATH}:\${ANT_HOME}/bin" \
+                "\n" >> ${file}
+    fi
 }
 
 # Install SBT
@@ -266,7 +351,7 @@ print_python_install() {
           "\nENV PYTHON_VERSION=\$PYTHON_VERSION" \
           "\n\n# Install python" \
           "\nRUN wget --progress=dot:mega -O python.tar.xz https://www.python.org/ftp/python/\${PYTHON_VERSION}/Python-\${PYTHON_VERSION}.tar.xz \\" >> ${file}
-    
+
     echo -e "\t&& tar -xJf python.tar.xz \\" \
             "\n\t&& cd Python-\${PYTHON_VERSION}  \\" \
             "\n\t&& ./configure --prefix=/usr/local \\" \
@@ -280,23 +365,58 @@ print_python_install() {
 print_criu_install() {
     local file=$1
     local criu_version=$2
+    local os=$3
+    local platform=$4
 
-    echo -e "ARG CRIU_VERSION=${criu_version}" \
-          "\nENV CRIU_VERSION=\$CRIU_VERSION" \
-          "\n\n# Install criu and set capabilities" \
-          "\nRUN wget --progress=dot:mega -O v\${CRIU_VERSION}.tar.gz https://github.com/checkpoint-restore/criu/archive/refs/tags/v\${CRIU_VERSION}.tar.gz \\" >> ${file}
-    
-    echo -e "\t&& tar -xzf v\${CRIU_VERSION}.tar.gz \\" \
-            "\n\t&& cd criu-\${CRIU_VERSION}  \\" \
-            "\n\t&& make \\" \
-            "\n\t&& make install \\" \
-            "\n\t&& cd .. \\" \
-            "\n\t&& rm -rf v\${CRIU_VERSION}.tar.gz criu-\${CRIU_VERSION} \\" \
-            "\n\t&& setcap cap_chown,cap_dac_override,cap_dac_read_search,cap_fowner,cap_fsetid,cap_kill,cap_setgid,cap_setuid,cap_setpcap,cap_net_admin,cap_sys_chroot,cap_sys_ptrace,cap_sys_admin,cap_sys_resource,cap_sys_time,cap_audit_control=eip /usr/local/sbin/criu" \
-            "\n\n# Run ldconfig to discover newly installed shared libraries" \
-            "\nRUN for dir in lib lib64 ; do echo /usr/local/$dir ; done > /etc/ld.so.conf.d/usr-local.conf \\" \
-            "\n\t&& ldconfig " \
-            "\n" >> ${file}
+    if [[ "${os}" == *"ubi"* ]]; then
+        if [[ "${platform}" == *"x86-64"* ]]; then
+            echo -e "\nRUN wget -O /usr/sbin/criu https://public.dhe.ibm.com/ibmdl/export/pub/software/openliberty/runtime/criu-build/b6/criu \\" \
+                    "\n\t&& wget -O /usr/lib64/libcriu.so.2.0 https://public.dhe.ibm.com/ibmdl/export/pub/software/openliberty/runtime/criu-build/b6/libcriu.so.2.0 " \
+                    "\n" >> ${file}
+
+            echo -e "\nRUN chmod a+x /usr/sbin/criu \\" \
+                    "\n\t&& setcap cap_checkpoint_restore,cap_sys_ptrace,cap_setpcap=eip /usr/sbin/criu \\" \
+                    "\n\t&& export GLIBC_TUNABLES=glibc.pthread.rseq=0:glibc.cpu.hwcaps=-XSAVEC,-XSAVE,-AVX2,-ERMS,-AVX,-AVX_Fast_Unaligned_Load \\" \
+                    "\n\t&& cd /usr/lib64 \\" \
+                    "\n\t&& ln -s libcriu.so.2.0 libcriu.so \\" \
+                    "\n\t&& ln -s libcriu.so.2.0 libcriu.so.2 \\" \
+                    "\n\t&& cd / "  >> ${file}
+        else
+            echo "Criu binaries are not available for Platform ${platform}!"
+            exit 1
+        fi
+    else # for ubuntu
+        # Method 1: Install from package repo
+        # echo -e "\n# Install criu and set capabilities" \
+        #         "\nRUN add-apt-repository ppa:criu/ppa \\" \
+        #         "\n\t&& apt-get update \\" \
+        #         "\n\t&& apt-get install -y --no-install-recommends criu \\" \
+        #         "\n\t&& criu -V \\" \
+        #         "\n\t&& setcap cap_chown,cap_dac_override,cap_dac_read_search,cap_fowner,cap_fsetid,cap_kill,cap_setgid,cap_setuid,cap_setpcap,cap_net_admin,cap_sys_chroot,cap_sys_ptrace,cap_sys_admin,cap_sys_resource,cap_sys_time,cap_audit_control=eip /usr/sbin/criu" \
+        #         "\n\t&& export GLIBC_TUNABLES=glibc.pthread.rseq=0:glibc.cpu.hwcaps=-XSAVEC,-XSAVE,-AVX2,-ERMS,-AVX,-AVX_Fast_Unaligned_Load" \
+        #         "\n" >> ${file}
+
+        # Method 2: build from source code
+        echo -e "\n# Install dependent packages for criu" \
+                "\nRUN apt-get update \\" \
+                "\n\t&& apt-get install -y --no-install-recommends gcc iptables libbsd-dev libcap-dev libdrm-dev libnet1-dev libgnutls28-dev libgnutls30 libnftables-dev libnl-3-dev libprotobuf-dev pip protobuf-c-compiler protobuf-compiler xmlto libssl-dev python3-future libxt-dev libfontconfig1-dev python3-protobuf nftables libcups2-dev libasound2-dev libxtst-dev libexpat1-dev libfontconfig libaio-dev libffi-dev libx11-dev libprotobuf-c-dev libnuma-dev libfreetype6-dev libxrandr-dev libxrender-dev libelf-dev libxext-dev libdwarf-dev" \
+                "\n" >> ${file}
+
+        echo -e "\n# Build criu and set capabilities" \
+                "\nRUN mkdir -p /tmp \\" \
+                "\n\t&& cd /tmp \\" \
+                "\n\t&& git clone https://github.com/ibmruntimes/criu.git \\" \
+                "\n\t&& cd criu \\" \
+                "\n\t&& git fetch origin \\" \
+                "\n\t&& git reset --hard origin/0.45.0-release \\" \
+                "\n\t&& make PREFIX=/usr CONFIG_AMDGPU=n install \\" \
+                "\n\t&& criu -V " \
+                "\n" >> ${file}
+
+        echo -e "\nRUN setcap cap_checkpoint_restore,cap_chown,cap_dac_override,cap_dac_read_search,cap_fowner,cap_fsetid,cap_kill,cap_setgid,cap_setuid,cap_setpcap,cap_net_admin,cap_sys_chroot,cap_sys_ptrace,cap_sys_admin,cap_sys_resource,cap_sys_time,cap_audit_control=eip /usr/sbin/criu \\" \
+                "\n\t&& export GLIBC_TUNABLES=glibc.pthread.rseq=0:glibc.cpu.hwcaps=-XSAVEC,-XSAVE,-AVX2,-ERMS,-AVX,-AVX_Fast_Unaligned_Load" \
+                "\n" >> ${file}
+    fi
 }
 
 
@@ -309,7 +429,7 @@ print_maven_install() {
           "\nENV MAVEN_HOME /opt/maven" \
           "\n\n# Install Maven" \
           "\nRUN  wget --no-verbose --no-check-certificate --no-cookies https://repo.maven.apache.org/maven2/org/apache/maven/apache-maven/\${MAVEN_VERSION}/apache-maven-\${MAVEN_VERSION}-bin.tar.gz \\" >> ${file}
-    
+
     echo -e "\t&& tar -zvxf apache-maven-\${MAVEN_VERSION}-bin.tar.gz -C /opt/ \\" \
             "\n\t&& ln -s /opt/apache-maven-\${MAVEN_VERSION} /opt/maven \\" \
             "\n\t&& rm -f apache-maven-\${MAVEN_VERSION}-bin.tar.gz" \
@@ -320,7 +440,7 @@ print_maven_install() {
 print_java_tool_options() {
     local file=$1
 
-    echo -e "ENV JAVA_TOOL_OPTIONS=\"-Dfile.encoding=UTF8 -Djava.security.egd=file:/dev/./urandom\"\n" >> ${file}
+    echo -e "ENV JAVA_TOOL_OPTIONS=\"$JAVA_TOOL_OPTIONS -Dfile.encoding=UTF8 -Djava.security.egd=file:/dev/./urandom\"\n" >> ${file}
 }
 
 print_environment_variable() {
@@ -350,7 +470,7 @@ print_test_files() {
     local test=$2
     local localPropertyFile=$3
 
-    if [[ ${check_external_custom_test} -eq 1 ]]; then 
+    if [[ "$check_external_custom" == "1" ]]; then 
         echo -e "# This is the main script to run ${test} tests" \
                 "\nCOPY external_custom/test.sh /test.sh" \
                 "\nCOPY test_base_functions.sh test_base_functions.sh\n" >> ${file}
@@ -358,6 +478,10 @@ print_test_files() {
         echo -e "# This is the main script to run ${test} tests" \
                 "\nCOPY ${test}/test.sh /test.sh" \
                 "\nCOPY test_base_functions.sh test_base_functions.sh\n" >> ${file}
+    fi
+    if [[ "${test}" == *"portable"* ]]; then
+        echo -e "# This is the script used to restore portable test later." \
+            "\nCOPY ${test}/test_restore.sh /test_restore.sh" >> ${file}
     fi
     if [[ ! -z ${localPropertyFile} ]]; then
         echo -e "# This local property file is needed to set up user preferred properties." \
@@ -371,6 +495,9 @@ print_testInfo_env() {
     local OS=$3
     local version=$4
     local vm=$5
+    if isExternalImageEnabled ; then
+        OS=$(getImageOs)
+    fi
     echo -e "ENV APPLICATION_NAME=${test}" \
             "\nENV APPLICATION_TAG=${test_tag}" \
             "\nENV OS_TAG=${OS}" \
@@ -386,6 +513,18 @@ print_clone_project() {
 
     # Cause Test name to be capitalized
     test_tag="$(sanitize_test_names ${test} | tr a-z A-Z)_TAG"
+    git_branch_tag="master"
+    if [[ "${github_url}" == *"aqa-tests"* ]]; then
+        if [[ ! -z ${USE_TESTENV_PROPERTIES} ]]; then
+            if [[ "${USE_TESTENV_PROPERTIES}" == "true" && ! -z ${ADOPTOPENJDK_REPO} && ! -z ${ADOPTOPENJDK_BRANCH} ]]; then
+                github_url=${ADOPTOPENJDK_REPO}
+                git_branch_tag=${ADOPTOPENJDK_BRANCH}
+                echo -e "\nENV USE_TESTENV_PROPERTIES=true\n" >> ${file}
+            fi
+        fi
+    else
+        git_branch_tag=\$${test_tag}
+    fi
 
     # Get Github folder name
     folder="$(echo ${github_url} | awk -F'/' '{print $NF}' | sed 's/.git//g')"
@@ -394,7 +533,7 @@ print_clone_project() {
             "\nENV ${test_tag}=\$${test_tag}" \
             "\nRUN git clone ${github_url}" \
             "\nWORKDIR /${folder}/" \
-            "\nRUN git checkout \$${test_tag}" \
+            "\nRUN git checkout ${git_branch_tag}" \
             "\nWORKDIR /" \
             "\n" >> ${file}
 }
@@ -405,7 +544,7 @@ print_external_custom_parameters(){
     echo -e "ARG EXTERNAL_CUSTOM_PARAMETERS" \
             "\nENV EXTERNAL_CUSTOM_REPO ${EXTERNAL_CUSTOM_REPO}" \
             "\nENV EXTERNAL_TEST_CMD ${EXTERNAL_TEST_CMD}" \
-            "\nENV EXTERNAL_REPO_BRANCH ${EXTERNAL_REPO_BRANCH}" \
+            "\nENV EXTERNAL_CUSTOM_BRANCH ${EXTERNAL_CUSTOM_BRANCH}" \
             "\n" >> ${file}
 
 }
@@ -447,18 +586,20 @@ generate_dockerfile() {
     os=$5
     package=$6
     build=$7
-    check_external_custom_test=$8
+    platform=$8
+    base_docker_registry_dir="$9"
+    check_external_custom=${10}
 
-    if [[ ${check_external_custom_test} -eq 1 ]]; then
-        tag_version=${EXTERNAL_REPO_BRANCH}
+    if [[ "$check_external_custom" == "1" ]]; then
+        tag_version=${EXTERNAL_CUSTOM_BRANCH}
     fi
 
-    if [[ ${check_external_custom_test} -eq 1 ]]; then
-        set_external_custom_test_info ${test} ${check_external_custom_test}
+    if [[ "$check_external_custom" == "1" ]]; then
+        set_external_custom_test_info ${test} ${check_external_custom}
     else
-        set_test_info ${test} ${check_external_custom_test}
+        set_test_info ${test} ${check_external_custom}
     fi
-    packages=$(echo ${os}_packages | sed 's/-/_/')
+
     jhome="/opt/java/openjdk"
 
     mkdir -p `dirname ${file}` 2>/dev/null
@@ -466,16 +607,22 @@ generate_dockerfile() {
     echo -n "Writing ${file} ... "
     print_legal ${file};
     print_adopt_test ${file} ${test};
-    print_image_args ${file} ${os} ${version} ${vm} ${package} ${build};
+    print_image_args ${file} ${test} ${os} ${version} ${vm} ${package} ${build} "${base_docker_registry_dir}";
+    # print_image_args is setting up hackisch EXTERNAL_AQA_IMAGE for some corner cases
+    osDeducted=$(getImageOs)
+    print_result_comment_arg ${file};
     print_test_tag_arg ${file} ${test} ${tag_version};
-    print_${os}_pkg ${file} "${!packages}";
-
-    if [[ ! -z ${ant_version} ]]; then
-        print_ant_install ${file} ${ant_version};
+    if echo ${osDeducted} | grep -i -e ubuntu -e debian ; then
+      print_ubuntu_pkg ${file}
+    elif echo ${osDeducted} | grep -i -e ubi -e fedora -e rhel -e centos  ; then
+      print_ubi_pkg ${file}
+    else
+      echo "unknown os: ${osDeducted} (${os})"
+      exit 1
     fi
 
-    if [[ ! -z ${ant_contrib_version} ]]; then
-        print_ant_contrib_install ${file} ${ant_contrib_version};
+    if [[ ! -z ${ant_version} ]]; then
+        print_ant_install ${file} ${ant_version} ${os};
     fi
 
     if [[ ! -z ${ivy_version} ]]; then
@@ -499,9 +646,13 @@ generate_dockerfile() {
     fi
 
     if [[ ! -z ${criu_version} ]]; then
-        print_criu_install ${file} ${criu_version};
+        print_criu_install ${file} ${criu_version} ${os} ${platform};
     fi
-    
+
+    if [[ ! -z ${jdk_install} ]]; then
+        print_jdk_install ${file} ${os} ${platform};
+    fi
+
     if [[ ! -z ${maven_version} ]]; then
         print_maven_install ${file} ${maven_version};
     fi
@@ -520,7 +671,7 @@ generate_dockerfile() {
     print_clone_project ${file} ${test} ${github_url};
     print_test_files ${file} ${test} ${localPropertyFile};
 
-    if [[ ${check_external_custom_test} -eq 1 ]]; then
+    if [[ "$check_external_custom" == "1" ]]; then
         print_external_custom_parameters ${file}
     fi
     print_workdir ${file};
