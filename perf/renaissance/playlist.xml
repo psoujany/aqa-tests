@@ -12,15 +12,10 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 -->
-<playlist xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../TKG/playlist.xsd">
+<playlist xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../TKG/resources/playlist.xsd">
 	<include>../perf.mk</include>
 	<test>
 		<testCaseName>renaissance-akka-uct</testCaseName>
-		<disables>
-			<disable>
-				<comment>https://github.com/adoptium/aqa-tests/issues/1994#issuecomment-705633262</comment>
-			</disable>
-		</disables>
 		<command>$(JAVA_COMMAND) $(JVM_OPTIONS) -jar $(Q)$(TEST_RESROOT)$(D)renaissance.jar$(Q) --json $(Q)$(REPORTDIR)$(D)akka-uct.json$(Q) akka-uct; \
 		$(TEST_STATUS)</command>
 		<levels>
@@ -38,11 +33,7 @@
 				<platform>x86-32_windows|arm_linux</platform>
 			</disable>
 			<disable>
-				<comment>https://github.com/adoptium/aqa-tests/issues/3469</comment>
-				<version>18+</version>
-			</disable>
-			<disable>
-				<comment>runtimes/infrastructure/issues/5444</comment>
+				<comment>https://github.ibm.com/runtimes/infrastructure/issues/5444</comment>
 				<vendor>ibm</vendor>
 			</disable>
 			<disable>
@@ -67,11 +58,7 @@
 				<platform>x86-32_windows|arm_linux</platform>
 			</disable>
 			<disable>
-				<comment>https://github.com/adoptium/aqa-tests/issues/3469</comment>
-				<version>18+</version>
-			</disable>
-			<disable>
-				<comment>runtimes/infrastructure/issues/5444</comment>
+				<comment>https://github.ibm.com/runtimes/infrastructure/issues/5444</comment>
 				<vendor>ibm</vendor>
 			</disable>
 			<disable>
@@ -92,12 +79,10 @@
 		<testCaseName>renaissance-db-shootout</testCaseName>
 		<disables>
 			<disable>
-				<comment>https://github.com/adoptium/aqa-tests/issues/2500#issuecomment-818965455</comment>
-				<version>16+</version>
-			</disable>
-			<disable>
-				<comment>https://github.com/adoptium/aqa-tests/issues/2159#issuecomment-759570887</comment>
-				<platform>^((?!(x86-64_linux|x86-64_mac|x86-64_windows)).)*$</platform>
+				<comment>https://github.com/adoptium/aqa-tests/issues/6669</comment>
+				<vendor>eclipse</vendor>
+				<platform>arm_linux</platform>
+				<version>[11, 17]</version>
 			</disable>
 		</disables>
 		<command>$(JAVA_COMMAND) $(ADD_OPENS_CMD) $(JVM_OPTIONS) -jar $(Q)$(TEST_RESROOT)$(D)renaissance.jar$(Q) --json $(Q)$(REPORTDIR)$(D)db-shootout.json$(Q) db-shootout; \
@@ -119,11 +104,7 @@
 				<platform>x86-32_windows|arm_linux</platform>
 			</disable>
 			<disable>
-				<comment>https://github.com/adoptium/aqa-tests/issues/3469</comment>
-				<version>18+</version>
-			</disable>
-			<disable>
-				<comment>runtimes/infrastructure/issues/5444</comment>
+				<comment>https://github.ibm.com/runtimes/infrastructure/issues/5444</comment>
 				<vendor>ibm</vendor>
 			</disable>
 			<disable>
@@ -196,35 +177,6 @@
 		</groups>
 	</test>
 	<test>
-		<testCaseName>renaissance-gauss-mix</testCaseName>
-		<disables>
-			<disable>
-				<comment>https://github.com/adoptium/aqa-tests/issues/3189</comment>
-				<platform>x86-32_windows|arm_linux</platform>
-			</disable>
-			<disable>
-				<comment>https://github.com/adoptium/aqa-tests/issues/3469</comment>
-				<version>18+</version>
-			</disable>
-			<disable>
-				<comment>runtimes/infrastructure/issues/5444</comment>
-				<vendor>ibm</vendor>
-			</disable>
-			<disable>
-				<comment>https://github.com/adoptium/aqa-tests/issues/4129#issuecomment-1307899175</comment>
-				<platform>aarch64_windows</platform>
-			</disable>
-		</disables>
-		<command>$(JAVA_COMMAND) $(ADD_OPENS_CMD) $(JVM_OPTIONS) -jar $(Q)$(TEST_RESROOT)$(D)renaissance.jar$(Q) --json $(Q)$(REPORTDIR)$(D)gauss-mix.json$(Q) gauss-mix; \
-		$(TEST_STATUS)</command>
-		<levels>
-			<level>extended</level>
-		</levels>
-		<groups>
-			<group>perf</group>
-		</groups>
-	</test>
-	<test>
 		<testCaseName>renaissance-log-regression</testCaseName>
 		<disables>
 			<disable>
@@ -232,11 +184,7 @@
 				<platform>x86-32_windows|arm_linux</platform>
 			</disable>
 			<disable>
-				<comment>https://github.com/adoptium/aqa-tests/issues/3469</comment>
-				<version>18+</version>
-			</disable>
-			<disable>
-				<comment>runtimes/infrastructure/issues/5444</comment>
+				<comment>https://github.ibm.com/runtimes/infrastructure/issues/5444</comment>
 				<vendor>ibm</vendor>
 			</disable>
 			<disable>
@@ -272,16 +220,7 @@
 				<platform>x86-32_windows|arm_linux</platform>
 			</disable>
 			<disable>
-				<comment>https://github.com/adoptium/aqa-tests/issues/3469</comment>
-				<version>18+</version>
-			</disable>
-			<disable>
-				<comment>https://github.com/adoptium/aqa-tests/issues/3469</comment>
-				<version>17</version>
-				<platform>s390_linux</platform>
-			</disable>
-			<disable>
-				<comment>runtimes/infrastructure/issues/5444</comment>
+				<comment>https://github.ibm.com/runtimes/infrastructure/issues/5444</comment>
 				<vendor>ibm</vendor>
 			</disable>
 			<disable>
@@ -302,7 +241,8 @@
 		<testCaseName>renaissance-naive-bayes</testCaseName>
 		<disables>
 			<disable>
-				<comment>https://github.com/adoptium/aqa-tests/issues/1932#issuecomment-708781359</comment>
+				<comment>https://github.com/adoptium/aqa-tests/issues/6701</comment>
+				<platform>.*windows.*</platform>
 			</disable>
 		</disables>
 		<command>$(JAVA_COMMAND) $(JVM_OPTIONS) -jar $(Q)$(TEST_RESROOT)$(D)renaissance.jar$(Q) --json $(Q)$(REPORTDIR)$(D)naive-bayes.json$(Q) naive-bayes; \
@@ -327,6 +267,19 @@
 	</test>
 	<test>
 		<testCaseName>renaissance-philosophers</testCaseName>
+		<disables>
+			<disable>
+				<comment>https://github.com/adoptium/aqa-tests/issues/4976</comment>
+				<impl>hotspot</impl>
+				<platform>riscv64_linux</platform>
+			</disable>
+			<disable>
+				<comment>https://github.com/adoptium/aqa-tests/issues/5010</comment>
+				<impl>hotspot</impl>
+				<platform>ppc64_aix</platform>
+				<version>21+</version>
+			</disable>
+		</disables>
 		<command>$(JAVA_COMMAND) $(ADD_OPENS_CMD) $(JVM_OPTIONS) -jar $(Q)$(TEST_RESROOT)$(D)renaissance.jar$(Q) --json $(Q)$(REPORTDIR)$(D)philosophers.json$(Q) philosophers; \
 		$(TEST_STATUS)</command>
 		<levels>

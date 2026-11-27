@@ -10,10 +10,21 @@ from typing import List, ClassVar, Optional, Iterable
 from common.models import Scheme, JdkInfo
 from common.utils import to_shallow_dict, DEFAULT_TARGET
 
+class ErrorTrackingHandler(logging.Handler):
+    def __init__(self):
+        super().__init__()
+        self.error_logged = False
+
+    def emit(self, record):
+        if record.levelno >= logging.ERROR:
+            self.error_logged = True
+
 logging.basicConfig(
     format="%(levelname)s - %(message)s"
 )
 LOG = logging.getLogger()
+ERROR_TRACKER = ErrorTrackingHandler()
+LOG.addHandler(ERROR_TRACKER)
 
 OS_EXCEPTIONS = {
     "macosx": "mac",
@@ -26,6 +37,46 @@ ARCH_EXCEPTIONS = {
     "x86": "x86-32",
 }
 
+# Valid OS names accepted in ProblemList platform fields (before exception mapping)
+VALID_OS = {
+    "linux",
+    "windows",
+    "macosx",
+    "solaris",
+    "aix",
+    "z/os",
+    "sunos",
+    "general",
+    "bsd",
+}
+
+# Valid ARCH names accepted in ProblemList platform fields (before exception mapping)
+VALID_ARCH = {
+    "aarch64",
+    "arm",
+    "all",
+    "x64",
+    "x86",
+    "x86-64",
+    "x86-32",
+    "x32",
+    "ppc64",
+    "ppc64le",
+    "ppc32",
+    "ppc",
+    "s390x",
+    "s390",
+    "sparc",
+    "sparcv9",
+    "i586",
+    "riscv64",
+    "riscv32",
+    "loongarch64",
+    "mips64",
+    "mips64el",
+    "mips",
+    "mipsel",
+}
 
 class ExclusionFileProcessingException(Exception):
     pass
@@ -44,7 +95,7 @@ class ExcludeFileInfo:
     path: os.PathLike
     lines: List['TestExclusionRawLine']
 
-    FILE_PATTERN: ClassVar = re.compile(r'ProblemList_openjdk(?P<jdk_version>\d+)-?(?P<jdk_impl>.*).txt')
+    FILE_PATTERN: ClassVar = re.compile(r'ProblemList_openjdk(?P<jdk_version>(\d+|valhalla))-?(?P<jdk_impl>.*).txt')
 
     @classmethod
     def get_jdk_info(cls, exclude_path):
@@ -112,7 +163,7 @@ class TestExclusionSplitLine(TestExclusionRawLine):
 
     @classmethod
     def from_raw_line(cls, test_excl: TestExclusionRawLine):
-        split_line = test_excl.raw_line.split(maxsplit=2)
+        split_line = test_excl.raw_line.split()
         if len(split_line) != 3:
             raise TestExclusionProcessingException(
                 f'Not exactly 3 elements when splitting {test_excl.raw_line}', test_excl)
@@ -175,6 +226,18 @@ def transform_platform(os_arch_platform: str) -> str:
 
     os_name, arch_name = split_list
 
+    # validate OS and ARCH against whitelists
+    if os_name not in VALID_OS:
+        raise ValueError(
+            f"Invalid OS name {os_name!r} in platform {os_arch_platform!r}. "
+            f"Valid OS names are: {sorted(VALID_OS)}"
+        )
+    if arch_name not in VALID_ARCH:
+        raise ValueError(
+            f"Invalid ARCH name {arch_name!r} in platform {os_arch_platform!r}. "
+            f"Valid ARCH names are: {sorted(VALID_ARCH)}"
+        )
+
     # rename OS if needed
     if os_name in OS_EXCEPTIONS:
         os_name = OS_EXCEPTIONS[os_name]
@@ -184,7 +247,6 @@ def transform_platform(os_arch_platform: str) -> str:
         arch_name = ARCH_EXCEPTIONS[arch_name]
 
     return f"{arch_name}_{os_name}"
-
 
 def resolve_platforms(split: TestExclusionSplitLine) -> List[str]:
     revolved_platforms = []
@@ -250,11 +312,10 @@ def main():
     if args.verbose:
         LOG.setLevel(logging.DEBUG)
 
-    # if the dir containing the exclude ProblemList*.txt is not passed, the attempt to use openjdk/excludes/ dir instead
     if args.exclude_dir:
         LOG.debug("Taking file list from directory")
-        exclude_files = [os.path.join(args.exclude_dir, file_name)
-                         for file_name in os.listdir(args.exclude_dir)]
+        exclude_files = [os.path.join(args.exclude_dir, f) for f in os.listdir(args.exclude_dir) if os.path.isfile(os.path.join(args.exclude_dir, f))]
+        LOG.debug(exclude_files)
     else:
         LOG.debug("Taking file list from stdin")
         exclude_files = [line.rstrip() for line in sys.stdin.readlines()]  # remove the \n from each lines
@@ -283,7 +344,9 @@ def main():
             fp=fp,
             indent=2,
         )
-
+    if ERROR_TRACKER.error_logged:
+        LOG.debug(f"Error found. Exiting with code 1")
+        sys.exit(1)
 
 if __name__ == '__main__':
     main()

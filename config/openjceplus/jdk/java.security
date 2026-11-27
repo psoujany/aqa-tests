@@ -1,0 +1,17 @@
+# Add OpenJCEPlus to the top of the provider list. This file should be kept in sync with
+# the out of the box security provider list except for placing OpenJCEPlus at the highest
+# priority.
+security.provider.1=com.ibm.crypto.plus.provider.OpenJCEPlus
+security.provider.2=com.ibm.crypto.plus.provider.OpenJCEPlusSemeruDefaults
+security.provider.3=SUN
+security.provider.4=SunRsaSign
+security.provider.5=SunEC
+security.provider.6=SunJSSE
+security.provider.7=SunJCE
+security.provider.8=SunJGSS
+security.provider.9=SunSASL
+security.provider.10=XMLDSig
+security.provider.11=SunPCSC
+security.provider.12=JdkLDAP
+security.provider.13=JdkSASL
+security.provider.14=SunPKCS11

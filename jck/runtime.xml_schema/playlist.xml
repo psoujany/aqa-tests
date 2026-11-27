@@ -12,15 +12,18 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 -->
-<playlist xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../TKG/playlist.xsd">
+<playlist xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../TKG/resources/playlist.xsd">
 	<include>../jck.mk</include>
 	<test>
 		<testCaseName>jck-runtime-xml_schema-boeingData</testCaseName>
 		<variations>
 			<variation>NoOptions</variation>
 		</variations>
-		<command>$(JCK_CMD_TEMPLATE) tests=xml_schema/boeingData testsuite=RUNTIME; \
-	$(TEST_STATUS)</command>
+		<command>$(GEN_JTB_GENERIC) tests=xml_schema/boeingData testsuite=RUNTIME; \
+		$(EXEC_RUNTIME_TEST); \
+		$(TEST_STATUS); \
+		$(GEN_SUMMARY_GENERIC) tests=xml_schema/boeingData testsuite=RUNTIME
+	</command>
 		<levels>
 			<level>sanity</level>
 		</levels>
@@ -32,7 +35,7 @@
 		<testCaseName>jck-runtime-xml_schema-msData</testCaseName>
 		<disables>
 			<disable>
-				<comment>Disabled on win due to backlog/issues/487. Awaiting some automation improvements, in the interim these targets will be run manually</comment>
+				<comment># Disabled on win due to https://github.ibm.com/runtimes/backlog/issues/487. Awaiting some automation improvements, in the interim these targets will be run manually</comment>
 				<platform>x86-64_windows</platform>
 				<version>11</version>
 				<impl>openj9</impl>
@@ -41,8 +44,11 @@
 		<variations>
 			<variation>NoOptions</variation>
 		</variations>
-		<command>$(JCK_CMD_TEMPLATE) tests=xml_schema/msData testsuite=RUNTIME; \
-	$(TEST_STATUS)</command>
+		<command>$(GEN_JTB_GENERIC) tests=xml_schema/msData testsuite=RUNTIME; \
+		$(EXEC_RUNTIME_TEST); \
+		$(TEST_STATUS); \
+		$(GEN_SUMMARY_GENERIC) tests=xml_schema/msData testsuite=RUNTIME
+		</command>
 		<levels>
 			<level>extended</level>
 		</levels>
@@ -54,7 +60,7 @@
 		<testCaseName>jck-runtime-xml_schema-nistData-atomic</testCaseName>
 		<disables>
 			<disable>
-				<comment>Disabled on win due to backlog/issues/487. Awaiting some automation improvements, in the interim these targets will be run manually</comment>
+				<comment># Disabled on win due to https://github.ibm.com/runtimes/backlog/issues/487. Awaiting some automation improvements, in the interim these targets will be run manually</comment>
 				<platform>x86-64_windows</platform>
 				<version>11</version>
 				<impl>openj9</impl>
@@ -63,8 +69,11 @@
 		<variations>
 			<variation>NoOptions</variation>
 		</variations>
-		<command>$(JCK_CMD_TEMPLATE) tests=xml_schema/nistData/atomic testsuite=RUNTIME; \
-	$(TEST_STATUS)</command>
+		<command>$(GEN_JTB_GENERIC) tests=xml_schema/nistData/atomic testsuite=RUNTIME; \
+		$(EXEC_RUNTIME_TEST); \
+		$(TEST_STATUS); \
+		$(GEN_SUMMARY_GENERIC) tests=xml_schema/nistData/atomic testsuite=RUNTIME
+		</command>
 		<levels>
 			<level>extended</level>
 		</levels>
@@ -76,7 +85,7 @@
 		<testCaseName>jck-runtime-xml_schema-nistData-list</testCaseName>
 		<disables>
 			<disable>
-				<comment>Disabled on win due to backlog/issues/487. Awaiting some automation improvements, in the interim these targets will be run manually</comment>
+				<comment># Disabled on win due to https://github.ibm.com/runtimes/backlog/issues/487. Awaiting some automation improvements, in the interim these targets will be run manually</comment>
 				<platform>x86-64_windows</platform>
 				<version>11</version>
 				<impl>openj9</impl>
@@ -85,8 +94,11 @@
 		<variations>
 			<variation>NoOptions</variation>
 		</variations>
-		<command>$(JCK_CMD_TEMPLATE) tests=xml_schema/nistData/list testsuite=RUNTIME; \
-	$(TEST_STATUS)</command>
+		<command>$(GEN_JTB_GENERIC) tests=xml_schema/nistData/list testsuite=RUNTIME; \
+		$(EXEC_RUNTIME_TEST); \
+		$(TEST_STATUS); \
+		$(GEN_SUMMARY_GENERIC) tests=xml_schema/nistData/list testsuite=RUNTIME
+		</command>
 		<levels>
 			<level>extended</level>
 		</levels>
@@ -98,7 +110,7 @@
 		<testCaseName>jck-runtime-xml_schema-nistData-union</testCaseName>
 		<disables>
 			<disable>
-				<comment>Disabled on win due to backlog/issues/487. Awaiting some automation improvements, in the interim these targets will be run manually</comment>
+				<comment># Disabled on win due to https://github.ibm.com/runtimes/backlog/issues/487. Awaiting some automation improvements, in the interim these targets will be run manually</comment>
 				<platform>x86-64_windows</platform>
 				<version>11</version>
 				<impl>openj9</impl>
@@ -107,8 +119,11 @@
 		<variations>
 			<variation>NoOptions</variation>
 		</variations>
-		<command>$(JCK_CMD_TEMPLATE) tests=xml_schema/nistData/union testsuite=RUNTIME; \
-	$(TEST_STATUS)</command>
+		<command>$(GEN_JTB_GENERIC) tests=xml_schema/nistData/union testsuite=RUNTIME; \
+		$(EXEC_RUNTIME_TEST); \
+		$(TEST_STATUS); \
+		$(GEN_SUMMARY_GENERIC) tests=xml_schema/nistData/union testsuite=RUNTIME
+		</command>
 		<levels>
 			<level>extended</level>
 		</levels>
@@ -121,8 +136,11 @@
 		<variations>
 			<variation>NoOptions</variation>
 		</variations>
-		<command>$(JCK_CMD_TEMPLATE) tests=xml_schema/sunData testsuite=RUNTIME; \
-	$(TEST_STATUS)</command>
+		<command>$(GEN_JTB_GENERIC) tests=xml_schema/sunData testsuite=RUNTIME; \
+		$(EXEC_RUNTIME_TEST); \
+		$(TEST_STATUS); \
+		$(GEN_SUMMARY_GENERIC) tests=xml_schema/sunData testsuite=RUNTIME
+		</command>
 		<levels>
 			<level>extended</level>
 		</levels>
