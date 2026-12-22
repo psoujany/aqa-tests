@@ -16,6 +16,9 @@ import groovy.transform.Field
 @Field int NUM_MACHINES
 @Field Map parallel_tests
 @Field Map parallelTestParams
+@Field static final String AUTO_TRIAGE_REPO = "https://github.ibm.com/runtimes/AutoTriage.git"
+@Field static final String AUTO_TRIAGE_BRANCH = "main"
+@Field static final String AUTO_TRIAGE_DIR = "AutoTriage"
 
 def makeTest(testParam) {
 	String tearDownCmd = "$RESOLVED_MAKE; \$MAKE -f ./aqa-tests/TKG/testEnv.mk testEnvTeardown"
@@ -606,10 +609,29 @@ def setup() {
 		}
 		// vendor test
 		// expect VENDOR_TEST_* to be comma separated string parameters
-		def VENDOR_TEST_REPOS = (params.VENDOR_TEST_REPOS) ? "--vendor_repos \"${params.VENDOR_TEST_REPOS}\"" : ""
-		def VENDOR_TEST_BRANCHES = (params.VENDOR_TEST_BRANCHES) ? "--vendor_branches \"${params.VENDOR_TEST_BRANCHES}\"" : ""
-		def VENDOR_TEST_DIRS = (params.VENDOR_TEST_DIRS) ? "--vendor_dirs \"${params.VENDOR_TEST_DIRS}\"" : ""
-		def VENDOR_TEST_SHAS = (params.VENDOR_TEST_SHAS) ? "--vendor_shas \"${params.VENDOR_TEST_SHAS}\"" : ""
+		def vendorRepos = params.VENDOR_TEST_REPOS ?: ""
+		def vendorBranches = params.VENDOR_TEST_BRANCHES ?: ""
+		def vendorDirs = params.VENDOR_TEST_DIRS ?: ""
+		def vendorShas = params.VENDOR_TEST_SHAS ?: ""
+		if (params.AUTO_TRIAGE) {
+			// clone the AutoTriage repo as part of VENDOR_TEST_REPOS. get.sh matches the four lists by position.
+			def count = countVendorEntries(vendorRepos)
+			if (countVendorEntries(vendorBranches) == count && countVendorEntries(vendorDirs) == count && (!vendorShas || countVendorEntries(vendorShas) == count)) {
+				def sep = (count > 0) ? "," : ""
+				vendorRepos += sep + AUTO_TRIAGE_REPO
+				vendorBranches += sep + AUTO_TRIAGE_BRANCH
+				vendorDirs += sep + AUTO_TRIAGE_DIR
+				if (vendorShas) {
+					vendorShas += sep + "HEAD"
+				}
+			} else {
+				echo "Warning: VENDOR_TEST_REPOS, VENDOR_TEST_BRANCHES, VENDOR_TEST_DIRS (and VENDOR_TEST_SHAS) do not have the same number of entries. AutoTriage repo is not added."
+			}
+		}
+		def VENDOR_TEST_REPOS = (vendorRepos) ? "--vendor_repos \"${vendorRepos}\"" : ""
+		def VENDOR_TEST_BRANCHES = (vendorBranches) ? "--vendor_branches \"${vendorBranches}\"" : ""
+		def VENDOR_TEST_DIRS = (vendorDirs) ? "--vendor_dirs \"${vendorDirs}\"" : ""
+		def VENDOR_TEST_SHAS = (vendorShas) ? "--vendor_shas \"${vendorShas}\"" : ""
 
 		env.IS_SVT_TESTREPO = (params.VENDOR_TEST_REPOS && params.VENDOR_TEST_REPOS.contains('SVTTestRepo')) ? true : false
 		echo "IS_SVT_TESTREPO is set to ${env.IS_SVT_TESTREPO}"
@@ -1290,6 +1312,8 @@ def post(output_name) {
 			}
 		}
 
+		runAutoTriage()
+
 		try {
 			junit skipMarkingBuildUnstable: true, allowEmptyResults: true, keepLongStdio: true, testResults: '**/work/**/*.jtr.xml, **/result/**/*.jtr.xml, **/junitreports/**/*.xml, **/external_test_reports/**/*.xml'
 		} catch (Exception e) {
@@ -1771,6 +1795,54 @@ def addFailedTestsGrinderLink(paths="") {
 				currentBuild.description += "<br><a href=${customURL}> Rerun failed ${target} test cases in Grinder with ${target}_custom target</a>"
 			}
 		}
+	}
+}
+
+// Number of non-empty entries in a comma separated VENDOR_TEST_* value (get.sh drops empty entries too)
+def countVendorEntries(String list) {
+	int count = 0
+	for (String entry : list.split(',')) {
+		if (entry.trim()) {
+			count++
+		}
+	}
+	return count
+}
+
+/*
+ * Runs the AutoTriage triage script (AutoTriage/bob_cli.py) when the test or job did not succeed.
+ * Opt-in with the AUTO_TRIAGE parameter. In setup(), the AutoTriage repo is appended to VENDOR_TEST_REPOS
+ * (with its branch and dir in VENDOR_TEST_BRANCHES/DIRS), so get.sh stages its AutoTriage dir under aqa-tests/.
+ * The agent needs python3 with the AutoTriage requirements.txt installed, and JENKINS_USER, JENKINS_TOKEN and
+ * GITHUB_TOKEN set. A triage problem never changes the build result.
+ */
+def runAutoTriage() {
+	if (!params.AUTO_TRIAGE) {
+		return
+	}
+	def failed = ['UNSTABLE', 'FAILURE', 'ABORTED']
+	if (!(env.testStatus in failed) && !(env.jobStatus in failed)) {
+		return
+	}
+	def script = "aqa-tests/${AUTO_TRIAGE_DIR}/bob_cli.py"
+	if (!fileExists(script)) {
+		echo "AutoTriage script ${script} not found. Skipping triage."
+		return
+	}
+	echo "Running AutoTriage ${script} for ${env.BUILD_URL} (testStatus: ${env.testStatus}, jobStatus: ${env.jobStatus})"
+	try {
+		timeout(time: 30, unit: 'MINUTES') {
+			def rc = sh(returnStatus: true, script: "python3 ${script} '${env.BUILD_URL}' --no-prompt")
+			if (rc != 0) {
+				echo "AutoTriage exited with rc = ${rc}. This does not affect the test build result."
+			}
+		}
+	} catch (Exception e) {
+		// Do not swallow build aborts
+		if (e.toString().contains("FlowInterruptedException")) {
+			throw e
+		}
+		echo "Warning: AutoTriage failed: ${e.toString()}. This does not affect the test build result."
 	}
 }
 

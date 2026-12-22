@@ -146,6 +146,7 @@ def ADOPTOPENJDK_REPO = "https://github.com/adoptium/aqa-tests.git"
 def ADOPTOPENJDK_BRANCH = "master"
 def USE_TESTENV_PROPERTIES = false
 def SETUP_JCK_RUN = false
+def AUTO_TRIAGE = true
 
 // https://issues.jenkins.io/browse/JENKINS-42971 is resolved, but it seems to be a partial fix for Branch Specifier parameter.
 // Repository URL still has problem with lightweight checkout
@@ -478,6 +479,7 @@ ARCH_OS_LIST.each { ARCH_OS ->
 							booleanParam('RERUN_FAILURE', RERUN_FAILURE.toBoolean(), "If set to true, auto rerun test child builds in FAILURE status.")
 							stringParam('RERUN_ITERATIONS', RERUN_ITERATIONS, "Optional. Number of times to repeat execution of failed test target(s).")
 							booleanParam('SETUP_JCK_RUN', SETUP_JCK_RUN.toBoolean(), "setup jdk during release for jck interactive run")
+							booleanParam('AUTO_TRIAGE', AUTO_TRIAGE.toBoolean(), "Optional. If set to true, the AutoTriage repo is cloned as part of VENDOR_TEST_REPOS and its triage script is run when the test is not successful.")
 							stringParam('JENKINS_KEY', JENKINS_KEY, "Optional. Only use this for Multi-node Compiler TCK tests")
 							stringParam('RELATED_NODES', RELATED_NODES, "Optional. Only use this for reserving secondary nodes other than current")
 						}
