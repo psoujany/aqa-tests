@@ -19,6 +19,7 @@ import groovy.transform.Field
 @Field static final String AUTO_TRIAGE_REPO = "https://github.ibm.com/runtimes/AutoTriage.git"
 @Field static final String AUTO_TRIAGE_BRANCH = "main"
 @Field static final String AUTO_TRIAGE_DIR = "AutoTriage"
+@Field static final String AUTO_TRIAGE_DASHBOARD_URL = "http://9.39.23.5:8501"
 
 def makeTest(testParam) {
 	String tearDownCmd = "$RESOLVED_MAKE; \$MAKE -f ./aqa-tests/TKG/testEnv.mk testEnvTeardown"
@@ -1824,6 +1825,9 @@ def runAutoTriage() {
 	if (!(env.testStatus in failed) && !(env.jobStatus in failed)) {
 		return
 	}
+	// the dashboard reads build_url and passes it to bob_cli for triage
+	echo "AutoTriage dashboard: ${AUTO_TRIAGE_DASHBOARD_URL}/?build_url=${env.BUILD_URL}"
+
 	def script = "aqa-tests/${AUTO_TRIAGE_DIR}/bob_cli.py"
 	if (!fileExists(script)) {
 		echo "AutoTriage script ${script} not found. Skipping triage."
