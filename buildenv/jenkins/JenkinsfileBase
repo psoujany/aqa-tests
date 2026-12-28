@@ -1302,6 +1302,10 @@ def post(output_name) {
 			}
 		}
 
+		// Run before the Grinder rerun link code below: that code only runs for UNSTABLE/FAILURE/ABORTED
+		// builds, and an exception in it would skip AutoTriage exactly when it is needed.
+		runAutoTriage()
+
 		int rerunIterations = params.RERUN_ITERATIONS ? params.RERUN_ITERATIONS.toInteger() : 0
 		if (JOB_NAME.contains("_rerun") || JOB_NAME.contains("_testList_") || JOB_NAME.contains("_iteration_")) {
 			addFailedTestsGrinderLink()
@@ -1312,8 +1316,6 @@ def post(output_name) {
 				addFailedTestsGrinderLink()
 			}
 		}
-
-		runAutoTriage()
 
 		try {
 			junit skipMarkingBuildUnstable: true, allowEmptyResults: true, keepLongStdio: true, testResults: '**/work/**/*.jtr.xml, **/result/**/*.jtr.xml, **/junitreports/**/*.xml, **/external_test_reports/**/*.xml'
@@ -1811,18 +1813,20 @@ def countVendorEntries(String list) {
 }
 
 /*
- * Runs the AutoTriage triage script (AutoTriage/bob_cli.py) when the test or job did not succeed.
- * Opt-in with the AUTO_TRIAGE parameter. In setup(), the AutoTriage repo is appended to VENDOR_TEST_REPOS
- * (with its branch and dir in VENDOR_TEST_BRANCHES/DIRS), so get.sh stages its AutoTriage dir under aqa-tests/.
+ * Runs the AutoTriage triage script (AutoTriage/bob_cli.py) when the test or job did not succeed and
+ * the build produced TAP files. The AUTO_TRIAGE parameter only controls the clone: in setup(), the AutoTriage
+ * repo is appended to VENDOR_TEST_REPOS (with its branch and dir in VENDOR_TEST_BRANCHES/DIRS), so get.sh
+ * stages its AutoTriage dir under aqa-tests/. Without it the script is not found and triage is skipped.
  * The agent needs python3 with the AutoTriage requirements.txt installed, and JENKINS_USER, JENKINS_TOKEN and
  * GITHUB_TOKEN set. A triage problem never changes the build result.
  */
 def runAutoTriage() {
-	if (!params.AUTO_TRIAGE) {
-		return
-	}
 	def failed = ['UNSTABLE', 'FAILURE', 'ABORTED']
 	if (!(env.testStatus in failed) && !(env.jobStatus in failed)) {
+		return
+	}
+	if (findFiles(glob: "aqa-tests/TKG/**/*.tap").length == 0) {
+		echo "No TAP files found. Skipping AutoTriage."
 		return
 	}
 	// the dashboard reads build_url and passes it to bob_cli for triage
