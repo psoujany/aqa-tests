@@ -20,6 +20,8 @@ import groovy.transform.Field
 @Field static final String AUTO_TRIAGE_BRANCH = "main"
 @Field static final String AUTO_TRIAGE_DIR = "AutoTriage"
 @Field static final String AUTO_TRIAGE_DASHBOARD_URL = "http://9.60.236.124:8501/"
+@Field static final String AUTO_TRIAGE_API_URL = "http://9.60.236.124:8600/triage"
+@Field static final String AUTO_TRIAGE_CREDENTIAL_ID = "AUTOTRIAGE_API_TOKEN"
 
 def makeTest(testParam) {
 	String tearDownCmd = "$RESOLVED_MAKE; \$MAKE -f ./aqa-tests/TKG/testEnv.mk testEnvTeardown"
@@ -1813,12 +1815,10 @@ def countVendorEntries(String list) {
 }
 
 /*
- * Runs the AutoTriage triage script (AutoTriage/bob_cli.py) when the test or job did not succeed and
- * the build produced TAP files. The AUTO_TRIAGE parameter only controls the clone: in setup(), the AutoTriage
- * repo is appended to VENDOR_TEST_REPOS (with its branch and dir in VENDOR_TEST_BRANCHES/DIRS), so get.sh
- * stages its AutoTriage dir under aqa-tests/. Without it the script is not found and triage is skipped.
- * The agent needs python3 with the AutoTriage requirements.txt installed, and JENKINS_USER, JENKINS_TOKEN and
- * GITHUB_TOKEN set. A triage problem never changes the build result.
+ * Triggers AutoTriage when the test or job did not succeed and the build produced TAP files. Sends a POST
+ * request to the AutoTriage API server (AUTO_TRIAGE_API_URL) with the build_url JSON payload, authenticated
+ * via AUTOTRIAGE_API_TOKEN (from env or Jenkins Secret Text credential). A triage problem never changes the
+ * build result.
  */
 def runAutoTriage() {
 	def failed = ['UNSTABLE', 'FAILURE', 'ABORTED']
@@ -1829,20 +1829,23 @@ def runAutoTriage() {
 		echo "No TAP files found. Skipping AutoTriage."
 		return
 	}
-	// the dashboard reads build_url and passes it to bob_cli for triage
-	echo "AutoTriage dashboard: ${AUTO_TRIAGE_DASHBOARD_URL}/?build_url=${env.BUILD_URL}"
-
-	def script = "aqa-tests/${AUTO_TRIAGE_DIR}/bob_cli.py"
-	if (!fileExists(script)) {
-		echo "AutoTriage script ${script} not found. Skipping triage."
-		return
-	}
-	echo "Running AutoTriage ${script} for ${env.BUILD_URL} (testStatus: ${env.testStatus}, jobStatus: ${env.jobStatus})"
+	echo "AutoTriage dashboard: ${AUTO_TRIAGE_DASHBOARD_URL}?build_url=${env.BUILD_URL}"
+	echo "Calling AutoTriage API (${AUTO_TRIAGE_API_URL}) for ${env.BUILD_URL} (testStatus: ${env.testStatus}, jobStatus: ${env.jobStatus})"
 	try {
-		timeout(time: 30, unit: 'MINUTES') {
-			def rc = sh(returnStatus: true, script: "python3 ${script} '${env.BUILD_URL}' --no-prompt")
-			if (rc != 0) {
-				echo "AutoTriage exited with rc = ${rc}. This does not affect the test build result."
+		timeout(time: 35, unit: 'MINUTES') {
+			def callAutoTriage = {
+				def rc = sh(returnStatus: true, script: """curl -sS --fail -m 1800 -X POST '${AUTO_TRIAGE_API_URL}' -H "Authorization: Bearer \${AUTOTRIAGE_API_TOKEN}" -H "Content-Type: application/json" -d '{"build_url": "'"${env.BUILD_URL}"'"}' -o /dev/null""")
+				if (rc != 0) {
+					echo "AutoTriage API call exited with rc = ${rc}. This does not affect the test build result."
+				}
+			}
+			if (env.AUTOTRIAGE_API_TOKEN) {
+				callAutoTriage()
+			} else {
+				def credId = params.AUTO_TRIAGE_CREDENTIAL_ID ?: AUTO_TRIAGE_CREDENTIAL_ID
+				withCredentials([string(credentialsId: credId, variable: 'AUTOTRIAGE_API_TOKEN')]) {
+					callAutoTriage()
+				}
 			}
 		}
 	} catch (Exception e) {
